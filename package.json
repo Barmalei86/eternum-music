@@ -1,0 +1,15 @@
+{
+  "name": "eternum-music",
+  "version": "1.0.10",
+  "private": true,
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build --bundles nsis",
+    "setup": "node scripts/setup.mjs",
+    "release": "node scripts/release.mjs"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}
