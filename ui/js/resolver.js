@@ -11,7 +11,7 @@ const nz = s => String(s || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]
 const tkset = s => new Set(nz(s).split(" ").filter(w => w.length > 1));
 const sm = (a, b) => { const A = tkset(a), B = tkset(b); if (!A.size || !B.size) return 0; let n = 0; A.forEach(w => B.has(w) && n++); return n / Math.max(A.size, B.size) };
 const ytDec = x => { try { return JSON.parse('"' + x + '"') } catch { return x } };
-const needsResolve = t => t && (t.src === "deezer" || t.src === "itunes");
+const needsResolve = t => t && (t.src === "deezer" || t.src === "itunes" || t.src === "spotify" || t.src === "soundcloud");
 const rKey = t => { const q = lyQuery(t); return nz(q.a + " " + q.n) };
 const ytCache = new Map(Object.entries(ld("et-yt3", {})));
 const saveYt = () => sv("et-yt3", Object.fromEntries([...ytCache].slice(-2500)));

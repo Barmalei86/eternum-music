@@ -15,9 +15,11 @@ function applyGlass() { document.documentElement.style.setProperty("--ga", (0.03
 /* ---------- списки треков: порциями, чтобы прокрутка не лагала ---------- */
 const CH = 50, ListOpts = {};
 const listKeys = id => Lists[id] || PL.get(id)?.tr || [];
-const artistLink = t => t.aid != null ? `<a data-do="artist:${esc(t.aid)}">${esc(t.artist)}</a>` : t.artist ? `<a data-do="asearch:${esc(t.artist)}">${esc(t.artist)}</a>` : "";
+const aidOf = key => String(key).startsWith("dz:") ? String(key) : String(key).slice(3);
+const artistLink = t => t.aid != null ? `<a data-do="artist:${esc(t.aid)}">${esc(t.artist)}</a>` : t.artist ? `<a data-do="aname:${esc(t.artist)}">${esc(t.artist)}</a>` : "";
 function row(k, listId, i, o = {}) {
   const t = Tk.get(k); if (!t) return "";
+  if (!t.cover) needCover(t);
   return `<div class="tr${Player.cur === k ? " cur" : ""}" data-k="${esc(k)}" data-list="${esc(listId)}"${o.drag ? ' draggable="true"' : ""}>${o.num ? `<span class="no">${i + 1}</span>` : ""}${cv(t.cover, t.title)}
    <span class="t"><b>${esc(t.title)}</b><small>${artistLink(t)}</small></span><button class="hb${isLiked(k) ? " on" : ""}" data-like="${esc(k)}" aria-label="В любимое">${ic(isLiked(k) ? "heartf" : "heart", 18)}</button>
    <time>${t.ms ? fmtMs(t.ms) : ""}</time><button class="mb" data-more="${esc(k)}" aria-label="Ещё">${ic("dots", 18)}</button></div>`;
@@ -34,10 +36,20 @@ const io = new IntersectionObserver(es => es.forEach(e => {
 }), { root: null, rootMargin: "800px" });
 const watchMore = () => $$(".more").forEach(m => io.observe(m));
 
+/* Подборки по группам: на главной и в «Плейлистах». В длинных группах сначала 12 карточек и кнопка «Показать все» */
+const GOPEN = new Set();
+function catGroups(ids, head = "h2") {
+  const pls = ids.map(id => PL.get(id)).filter(Boolean);
+  return GRPS.map(([g, sub]) => {
+    const l = pls.filter(p => p.grp === g); if (!l.length) return "";
+    const open = GOPEN.has(g) || l.length <= 12;
+    return `<section class="cgrp"><${head} class="gt">${esc(g)}<small>${esc(sub)}</small></${head}><div class="grid">${(open ? l : l.slice(0, 12)).map(pcard).join("")}</div>${open ? (l.length > 12 ? `<button class="pbtn off gmore" data-do="gmore:${esc(g)}">Свернуть</button>` : "") : `<button class="pbtn off gmore" data-do="gmore:${esc(g)}">Показать все: ${l.length}</button>`}</section>`;
+  }).join("");
+}
 /* ---------- карточки ---------- */
 const plSub = p => p.kind === "mine" ? `Плейлист · ${plu(p.tr.length)}${p.pub ? "" : " · закрытый"}` : p.kind === "mix" || p.kind === "cat" ? esc(p.desc || "") : `${p.by ? esc(p.by) + " · " : ""}${plu(p.count ?? p.tr.length)}`;
 const pcard = p => p ? `<button class="card gl" data-pl="${esc(p.id)}">${plCv(p)}<b>${esc(p.name)}</b><small>${plSub(p)}</small><span class="pl">${ic("play")}</span></button>` : "";
-const acard = a => `<button class="card gl rnd" data-do="artist:${esc(a.aid)}">${cv(a.img, a.name, "av")}<b>${esc(a.name)}</b><small>${plu(a.tracks || 0)}${a.followers ? " · " + a.followers + " подп." : ""}</small></button>`;
+const acard = a => `<button class="card gl rnd" data-do="artist:${esc(a.aid)}">${cv(a.img, a.name, "av")}<b>${esc(a.name)}</b><small>${a.tracks ? plu(a.tracks) : ""}${a.followers ? (a.tracks ? " · " : "") + a.followers + " подп." : ""}</small></button>`;
 const skel = n => '<div class="sk"></div>'.repeat(n);
 function likesPl() { return { id: "likes", kind: "likes", name: "Любимые треки", desc: "Всё, что ты отметил сердцем", tr: [...ME.likes.keys()].filter(k => Tk.has(k) || (reg(ME.likes.get(k)), true)), loaded: true } }
 function histPl() { const seen = new Set(), tr = []; ME.hist.forEach(e => { if (!seen.has(e.k)) { seen.add(e.k); reg(e.t); tr.push(e.k) } }); return { id: "history", kind: "hist", name: "Недавно прослушанное", desc: "", tr: tr.slice(0, 200), loaded: true } }
@@ -63,14 +75,14 @@ const V = {
   home: () => `<h1>Привет, <i class="hn" id="hnick">${esc(nick())}</i><span>${esc(GREET)}</span></h1>
     <label class="search gl">${ic("search")}<input id="q" placeholder="Поиск треков, исполнителей..." autocomplete="off"><kbd>Ctrl + K</kbd></label>
     <h2>Рекомендации<small>Миксы дня: подбираются по тому, что ты слушаешь</small></h2><div class="grid" id="mixes">${skel(4)}</div>
-    <h2>Популярное сейчас<a data-pl="cat:week">Смотреть всё</a></h2><div id="pop"></div>
-    <h2>Подборки<small>Самое популярное, полные треки</small></h2><div class="grid" id="cats">${skel(6)}</div>
+    <h2>Популярное сейчас<a id="popall" data-pl="cat:dz:0">Смотреть всё</a></h2><div id="pop"></div>
+    <h2>Подборки<small>Самое популярное, полные треки</small></h2><div id="cats"><div class="grid">${skel(6)}</div></div>
     <div id="trpl"></div><div id="charts"></div>`,
   search: () => `<h1>Поиск</h1><label class="search gl">${ic("search")}<input id="q2" value="${esc(S.sq)}" placeholder="Трек, исполнитель или плейлист…" autocomplete="off"></label>
     <div class="seg gl">${[["tracks", "Треки"], ["playlists", "Плейлисты"], ["artists", "Артисты"]].map(t => `<button class="${S.stab === t[0] ? "on" : ""}" data-do="stab:${t[0]}">${t[1]}</button>`).join("")}</div><div id="res"></div>`,
   library: () => `<h1>Библиотека</h1><div class="seg gl">${[["likes", "Любимые"], ["artists", "Артисты"], ["history", "История"]].map(t => `<button class="${S.lib === t[0] ? "on" : ""}" data-do="lib:${t[0]}">${t[1]}</button>`).join("")}</div><div id="libc"></div>`,
   playlists: () => `<h1>Плейлисты</h1><div class="acts" style="margin:-8px 0 8px"><button class="pbtn" data-do="newpl">${ic("plus", 16)} Создать плейлист</button><button class="pbtn off" data-do="findpl">${ic("search", 16)} Найти плейлисты</button></div>
-    <h2 style="margin-top:20px">Мои плейлисты</h2><div class="grid" id="mypl"></div><h2>Миксы дня</h2><div class="grid" id="mixpl"></div><h2>Подборки</h2><div class="grid" id="catpl"></div>`,
+    <h2 style="margin-top:20px">Мои плейлисты</h2><div class="grid" id="mypl"></div><h2>Миксы дня</h2><div class="grid" id="mixpl"></div><h2>Подборки</h2><div id="catpl"></div><h2>Популярные плейлисты<small>Deezer, саундтреки и Audius</small></h2><div class="grid" id="poppl"></div>`,
   playlist: () => {
     const p = plById(S.param); if (!p) return '<p class="mut" style="margin-top:30px">Плейлист не найден</p>';
     if (!p.loaded) return `<div class="spin"></div>`;
@@ -105,7 +117,8 @@ const A = {
   playlists: () => {
     $("#mypl").innerHTML = [plById("likes"), ...ME.pls].map(pcard).join("") || '<p class="mut">Пока нет плейлистов</p>';
     $("#mixpl").innerHTML = Mix.ids.map(id => pcard(PL.get(id))).join("") || '<p class="mut">Миксы появятся после нескольких прослушанных треков</p>';
-    $("#catpl").innerHTML = [...Cat.ids, ...Cat.pls, ...Cat.charts].map(id => PL.get(id)).map(pcard).join("");
+    $("#catpl").innerHTML = catGroups([...Cat.charts, ...Cat.ids], "h3");
+    $("#poppl").innerHTML = Cat.pls.map(id => PL.get(id)).filter(Boolean).map(pcard).join("") || '<p class="mut">Загружаю плейлисты…</p>';
   },
   playlist: async tk => { const p = plById(S.param); if (p && !p.loaded) { try { await ensurePl(p.id) } catch (e) { toast("Плейлист не загрузился: " + e.message) } if (S.tk === tk) { const k = S.tk; $("#view").innerHTML = V.playlist(); A.playlistBind(); S.tk = k } } else A.playlistBind() },
   playlistBind: () => { watchMore(); bindAdd() },
@@ -118,11 +131,12 @@ function fillHome() {
   if (S.route !== "home") return;
   const mx = $("#mixes"), pop = $("#pop"), cats = $("#cats"), tr = $("#trpl"); if (!mx) return;
   mx.innerHTML = Mix.ids.length ? Mix.ids.map(id => pcard(PL.get(id))).join("") : Mix.busy || !ME.ready ? skel(4) : '<p class="mut">Включи пару треков, и здесь появятся миксы дня</p>';
-  const wk = PL.get("cat:week"); pop.innerHTML = wk ? listHtml("cat:week", wk.tr.slice(0, 8), {}, "two") : '<p class="mut">Загружаю каталог…</p>';
-  if (wk) Lists["cat:week"] = wk.tr, ListOpts["cat:week"] = {};
-  const cs = Cat.ids.slice(1).map(id => PL.get(id)); cats.innerHTML = cs.length ? cs.map(pcard).join("") : skel(6);
-  const ch = $("#charts"); if (ch) ch.innerHTML = Cat.charts.length ? `<h2>Чарты Deezer и Apple Music<small>Полную версию трека приложение ищет в момент запуска</small></h2><div class="grid">${Cat.charts.map(id => pcard(PL.get(id))).join("")}</div>` : "";
-  tr.innerHTML = Cat.pls.length ? `<h2>Популярные плейлисты<small>Из каталога Audius</small></h2><div class="grid">${Cat.pls.map(id => pcard(PL.get(id))).join("")}</div>` : "";
+  const pid = ["cat:sp:37i9dQZF1DXcBWIGoYBM5M", "cat:dz:0", "cat:week"].find(id => PL.get(id)?.tr?.length) || "cat:week", wk = PL.get(pid), pa = $("#popall"); if (pa) pa.dataset.pl = pid;
+  pop.innerHTML = wk ? listHtml(pid, wk.tr.slice(0, 10), {}, "two") : '<p class="mut">Загружаю каталог…</p>';
+  if (wk) Lists[pid] = wk.tr, ListOpts[pid] = {};
+  const gh = catGroups([...Cat.charts, ...Cat.ids.slice(1)]); cats.innerHTML = gh || `<div class="grid">${skel(6)}</div>`;
+  const ch = $("#charts"); if (ch) ch.innerHTML = false ? `<h2>Чарты Deezer и Apple Music<small>Полную версию трека приложение ищет в момент запуска</small></h2><div class="grid">${Cat.charts.map(id => pcard(PL.get(id))).join("")}</div>` : "";
+  tr.innerHTML = "";   // популярные плейлисты теперь на странице «Плейлисты»
 }
 
 /* поиск */
@@ -140,7 +154,7 @@ async function runSearch() {
       const keys = uniq([...loc, ...r]); box.innerHTML = keys.length ? listHtml("res", keys) : '<p class="mut">Ничего не нашлось</p>'; watchMore();
     } else if (S.stab === "playlists") {
       const sec = (t, a) => a.length ? `<h2>${t}</h2><div class="grid">${a.map(pcard).join("")}</div>` : "";
-      const all = sec("Твои плейлисты", r.mine) + sec("Открытые плейлисты пользователей Eternum", r.community) + sec("Плейлисты Audius", r.audius) + sec("Подборки Eternum", r.cat);
+      const all = sec("Твои плейлисты", r.mine) + sec("Открытые плейлисты пользователей Eternum", r.community) + sec("Плейлисты Deezer", r.deezer) + sec("Плейлисты Audius", r.audius) + sec("Подборки Eternum", r.cat);
       box.innerHTML = all || (r.failed ? '<p class="mut">Источники не ответили. Проверь интернет</p>' : '<p class="mut">Плейлисты не нашлись</p>');
     } else box.innerHTML = r.length ? `<div class="grid" style="margin-top:6px">${r.map(acard).join("")}</div>` : '<p class="mut">Артисты не нашлись</p>';
   } catch (e) { if (my === sTok) box.innerHTML = `<p class="mut">Поиск не удался: ${esc(e.message)}</p>` }
@@ -150,7 +164,7 @@ async function runSearch() {
 function libFill() {
   const el = $("#libc"); if (!el) return;
   if (S.lib === "likes") { const p = plById("likes"); el.innerHTML = p.tr.length ? `<div class="acts" style="margin:0 0 10px"><button class="pbig" data-do="playlk">${ic("play", 22)}</button><span class="mut">${plu(p.tr.length)}</span></div>` + listHtml("likes", p.tr, { num: true }) : '<p class="mut">Нажимай на сердечко у треков, и они соберутся здесь.</p>' }
-  else if (S.lib === "artists") el.innerHTML = ME.follows.size ? `<div class="grid">${[...ME.follows.values()].map(a => acard({ aid: a.key.slice(3), name: a.name, img: a.img })).join("")}</div>` : '<p class="mut">Подпишись на артиста со страницы артиста: нажми на имя исполнителя у любого трека.</p>';
+  else if (S.lib === "artists") el.innerHTML = ME.follows.size ? `<div class="grid">${[...ME.follows.values()].map(a => acard({ aid: aidOf(a.key), name: a.name, img: a.img })).join("")}</div>` : '<p class="mut">Подпишись на артиста со страницы артиста: нажми на имя исполнителя у любого трека.</p>';
   else { const p = plById("history"); el.innerHTML = p.tr.length ? listHtml("history", p.tr) : '<p class="mut">Здесь появится то, что ты слушал.</p>' }
   watchMore();
 }
@@ -193,7 +207,7 @@ async function profFill(tk) {
       <div class="stats"><div class="stat gl"><b>${fr.length}</b><small>друзей</small></div><div class="stat gl"><b>${fo.length}</b><small>подписок</small></div><div class="stat gl"><b>${lk.length}</b><small>любимых треков</small></div><div class="stat gl"><b>${pls.length}</b><small>открытых плейлистов</small></div></div>
       ${lastT && Tk.set(lastT.k, Tk.get(lastT.k) || lastT) ? sec(live ? "Слушает сейчас" : "Последнее прослушанное", `<button class="last gl" data-play-one="${esc(lastT.k)}">${cv(lastT.cover, lastT.title)}<span class="t"><b>${esc(lastT.title)}</b><small>${esc(lastT.artist)}${lastT.at ? " · " + ago(lastT.at) : ""}</small></span></button>`) : ""}
       ${sec("Друзья", fr.length ? `<div class="avs">${fr.map(f => `<button data-do="user:${f.id}">${avatar(f)}<small>${esc(f.nick)}</small></button>`).join("")}</div>` : (own ? '<p class="mut">Пока нет друзей</p>' : ""))}
-      ${sec("Подписки на артистов", fo.length ? `<div class="avs">${fo.slice(0, 30).map(a => `<button data-do="artist:${esc(String(a.key).slice(3))}">${cv(a.img, a.name, "av")}<small>${esc(a.name)}</small></button>`).join("")}</div>` : (own ? '<p class="mut">Нажми на имя артиста у любого трека и подпишись</p>' : ""))}
+      ${sec("Подписки на артистов", fo.length ? `<div class="avs">${fo.slice(0, 30).map(a => `<button data-do="artist:${esc(aidOf(a.key))}">${cv(a.img, a.name, "av")}<small>${esc(a.name)}</small></button>`).join("")}</div>` : (own ? '<p class="mut">Нажми на имя артиста у любого трека и подпишись</p>' : ""))}
       ${sec("Любимые треки", lkKeys.length ? listHtml("plk:" + uid, lkKeys.slice(0, 10)) + (lkKeys.length > 10 ? `<p style="margin-top:8px"><a class="chip" data-do="${own ? "lib:likes" : "pllikes:" + uid}">Все ${lkKeys.length}</a></p>` : "") : (own ? '<p class="mut">Тут будут твои любимые треки</p>' : ""))}
       ${sec("Открытые плейлисты", pls.length ? `<div class="grid">${pls.map(pcard).join("")}</div>` : (own ? '<p class="mut">Сделай плейлист открытым, и друзья увидят его здесь</p>' : ""))}`;
     if (!own) { Lists["pllikes:" + uid] = lkKeys; PL.set("pllikes:" + uid, { id: "pllikes:" + uid, kind: "likes", name: "Любимые треки · " + p.nick, tr: lkKeys, loaded: true }) }
@@ -358,7 +372,7 @@ function pickerModal() {
 
 /* ---------- действия по data-do ---------- */
 const DO = {
-  artist: id => go("artist", id), asearch: n => { S.sq = n; S.stab = "artists"; go("search"); }, pl: id => go("playlist", id), user: id => go("profile", id === myId() ? null : id),
+  gmore: g => { GOPEN.has(g) ? GOPEN.delete(g) : GOPEN.add(g); S.route === "home" ? fillHome() : go(S.route, S.param) }, artist: id => go("artist", id), aname: async (n, el) => { try { const id = await findArtist(n); if (id) go("artist", id); else { S.sq = n; S.stab = "artists"; go("search") } } catch { S.sq = n; S.stab = "artists"; go("search") } }, asearch: n => { S.sq = n; S.stab = "artists"; go("search"); }, pl: id => go("playlist", id), user: id => go("profile", id === myId() ? null : id),
   stab: t => { S.stab = t; render() }, lib: t => { S.lib = t; if (S.route !== "library") go("library"); else render() },
   newpl: () => newPlaylistModal(), findpl: () => { S.stab = "playlists"; go("search"); setTimeout(() => $("#q2")?.focus(), 0) },
   playpl: () => { const p = plById(S.param); if (p?.tr.length) Player.play(p.tr[0], p.tr) }, playlk: () => { const p = plById("likes"); Player.play(p.tr[0], p.tr) },
