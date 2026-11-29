@@ -213,8 +213,13 @@ function catSvg() {
   </g></g></svg>`;
 }
 let catTok = 0, catLast = "";
-/* Настоящие гифки котиков: свои лежат в папке cats/ (положи туда ещё .gif и добавь имя в список). Если в config.js есть GIPHY_KEY, часть котиков берётся с Giphy */
-const CAT_GIFS = ["cats/cat-white.gif", "cats/kittens-two.gif", "cats/kitten-one.gif"];
+/* Настоящие гифки котиков из папки cats/. Новую гифку: положи файл в ui/cats и допиши его имя сюда. Если в config.js есть GIPHY_KEY, часть котиков берётся с Giphy */
+const CAT_GIFS = [
+  "cats/cat-dancing-gif-dancing-cat.gif", "cats/cat-showercap-slyonicz.gif", "cats/cat-the-cat.gif",
+  "cats/cat-white.gif", "cats/cats-cat.gif", "cats/kitten-one.gif",
+  "cats/kittens-two.gif", "cats/kucing-joget-joget.gif", "cats/p111gmej-vibe-cat.gif",
+  "cats/scuba-scuba-cat.gif"
+];
 async function catGif() {
   if (!C.GIPHY_KEY || Math.random() < .3) return null;
   try {
@@ -230,7 +235,9 @@ async function npCat() {
   if (!url) { const pool = CAT_GIFS.filter(x => x !== catLast); url = catPick(pool.length ? pool : CAT_GIFS) }
   catLast = url;
   const im = new Image(); im.className = "catgif"; im.alt = ""; im.draggable = false;
-  im.onload = () => { const e = $("#npcat"); if (my === catTok && e) { e.classList.remove("pz"); e.replaceChildren(im) } };
+  // карточка-рамка: гифку обрезает она (у самой анимированной картинки скруглённые углы при проигрывании «вылезают»)
+  const card = document.createElement("div"); card.className = "catcard"; card.append(im);
+  im.onload = () => { const e = $("#npcat"); if (my === catTok && e) { e.classList.remove("pz"); e.replaceChildren(card) } };
   im.onerror = () => { const e = $("#npcat"); if (my === catTok && e) e.innerHTML = catSvg() };   // не загрузилось: нарисованный котик
   im.src = url;
 }
@@ -240,7 +247,7 @@ function catPause() {
   if (c.classList.contains("pz") === paused) return; c.classList.toggle("pz", paused);
   const img = c.querySelector("img.catgif"); let cv = c.querySelector("canvas.catfz");
   if (!img) return;
-  if (paused) { try { if (!cv) { cv = document.createElement("canvas"); cv.className = "catfz"; c.append(cv) } cv.width = img.naturalWidth; cv.height = img.naturalHeight; cv.getContext("2d").drawImage(img, 0, 0) } catch { cv?.remove() } }
+  if (paused) { try { if (!cv) { cv = document.createElement("canvas"); cv.className = "catfz"; img.parentNode.append(cv) } cv.width = img.naturalWidth; cv.height = img.naturalHeight; cv.getContext("2d").drawImage(img, 0, 0) } catch { cv?.remove() } }
   else cv?.remove();
 }
 document.addEventListener("click", e => { if (e.target.closest("#npcat")) npCat() });   // клик: позвать другого котика
@@ -281,12 +288,18 @@ function npCtl() {
    <button class="pbig" data-a="pp" ${lk ? "disabled" : ""} aria-label="Играть/пауза">${ic(Player.playing ? "pause" : "play", 24)}</button><button data-a="next" ${lk ? "disabled" : ""} aria-label="Дальше">${ic("next", 24)}</button>
    <button data-a="rep" class="${Player.rep ? "on" : ""}" ${lk ? "disabled" : ""} aria-label="Повтор">${ic(Player.rep === 2 ? "rep1" : "rep")}</button>`;
 }
+/* Ссылка на страницу трека на Genius: прямая, если текст найден там, иначе поиск Genius по исполнителю и названию. Есть у каждого трека */
+function genLink(ly) {
+  const t = Player.t; let u = ly?.url;
+  if (!u && t) { const q = lyQuery(t); u = "https://genius.com/search?q=" + enc((q.a + " " + q.n).trim()) }
+  return u ? `<a data-ext="${esc(u)}">Открыть на Genius ↗</a>` : "";
+}
 function npLyrics(ly) {
   const box = $("#npl"), src = $("#nps"); if (!box) return;
-  if (ly.none) { box.innerHTML = `<p class="np-note">${ly.instr ? "Это инструментальный трек." : "Текст для этого трека не нашёлся ни на Genius, ни в LRCLIB. У независимых артистов его часто нет."}</p>`; src.textContent = ""; return }
+  if (ly.none) { box.innerHTML = `<p class="np-note">${ly.instr ? "Это инструментальный трек." : "Текст для этого трека не нашёлся ни на Genius, ни в LRCLIB. У независимых артистов его часто нет."}</p>`; src.innerHTML = genLink(ly); return }
   approxTimes(ly, Player.dur || Player.t?.ms || 0);
   box.innerHTML = '<div class="np-pad"></div>' + ly.lines.map((x, i) => x.sec ? `<p class="sec" data-i="${i}">${esc(x.l)}</p>` : x.l ? `<p data-i="${i}">${esc(x.l)}</p>` : '<p class="gap"></p>').join("") + '<div class="np-pad"></div>';
-  src.innerHTML = `Текст: ${ly.url ? `<a data-ext="${esc(ly.url)}">${esc(ly.src)}</a>` : esc(ly.src)}${ly.synced ? "" : " · тайминг примерный"}`;
+  src.innerHTML = `Текст: ${esc(ly.src)}${ly.synced ? "" : " · тайминг примерный"} · ${genLink(ly)}`;
   box.onwheel = box.onpointerdown = () => { NP.manual = performance.now() };
   box.onclick = e => { const p = e.target.closest("p[data-i]"); if (!p || Player.locked()) return; const x = ly.lines[+p.dataset.i]; if (x?.t != null) Player.seek(x.t) };
   NP.active = -1; NP.word = -1;

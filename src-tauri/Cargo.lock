@@ -742,7 +742,7 @@ dependencies = [
 
 [[package]]
 name = "eternum-music"
-version = "1.0.11"
+version = "1.0.14"
 dependencies = [
  "reqwest 0.12.28",
  "serde",

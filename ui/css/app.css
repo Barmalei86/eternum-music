@@ -329,11 +329,13 @@ h1 .hn { font-style: normal }
 /* Гифки котиков: карточка со скруглёнными углами и неоновой рамкой цвета темы */
 .np-cat { aspect-ratio: auto; width: clamp(170px, 16vw, 300px); max-height: 58vh; display: none; align-items: flex-end }
 @media (min-width: 1300px) { .np-cat { display: flex } }
-.np-cat img.catgif, .np-cat canvas.catfz { display: block; width: 100%; height: auto; max-height: 58vh; object-fit: cover; border-radius: 26px; filter: none;
-  border: 2px solid rgb(255 255 255 / .22); box-shadow: 0 0 0 1px rgb(var(--acc) / .5), 0 16px 44px rgb(0 0 0 / .5), 0 0 38px rgb(var(--acc) / .45) }
-.np-cat canvas.catfz { position: absolute; inset: 0; width: 100%; height: 100% }
+.np-cat .catcard { position: relative; width: 100%; border-radius: 26px; overflow: hidden; isolation: isolate; transform: translateZ(0);
+  border: 2px solid rgb(255 255 255 / .22); box-shadow: 0 0 0 1px rgb(var(--acc) / .5), 0 16px 44px rgb(0 0 0 / .5), 0 0 38px rgb(var(--acc) / .45); transition: box-shadow .2s }
+.np-cat .catcard img.catgif, .np-cat .catcard canvas.catfz { display: block; width: 100%; height: auto; max-height: calc(58vh - 4px); object-fit: cover; border: 0; border-radius: 0; box-shadow: none; filter: none;
+  clip-path: inset(0 round 24px) }
+.np-cat .catcard canvas.catfz { position: absolute; inset: 0; height: 100%; max-height: none }
 .np-cat.pz img.catgif { visibility: hidden }
-.np-cat:hover img.catgif, .np-cat:hover canvas.catfz { box-shadow: 0 0 0 1px rgb(var(--acc) / .8), 0 16px 44px rgb(0 0 0 / .5), 0 0 52px rgb(var(--acc) / .7) }
+.np-cat:hover .catcard { box-shadow: 0 0 0 1px rgb(var(--acc) / .8), 0 16px 44px rgb(0 0 0 / .5), 0 0 52px rgb(var(--acc) / .7) }
 
 /* Перенос плейлистов (Настройки) */
 .impr { flex-wrap: wrap }
@@ -357,3 +359,8 @@ h1 .hn { font-style: normal }
 .np-vol { display: flex; align-items: center; gap: 12px; margin: 6px 10px 2px; color: var(--mut) }
 .np-vol svg { flex: none; width: 18px; height: 18px }
 .np-vol input[type=range] { flex: 1; min-width: 0; width: 100%; height: 18px; cursor: pointer }
+
+.cgrp { margin-bottom: 18px }
+.gt { display: flex; align-items: baseline; justify-content: space-between; gap: 12px }
+h3.gt { font-size: 17px; margin: 16px 0 10px }
+.gmore { margin-top: 12px }
