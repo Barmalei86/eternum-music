@@ -1,7 +1,8 @@
 /* Eternum Music: страницы и интерфейс */
 const S = { route: "home", param: null, stack: [], theme: ld("et-theme", "glass"), glass: ld("et-glass", 55), sq: "", stab: "tracks", lib: "likes", tk: 0, user: { nick: "Гость", email: "" }, fq: "", plays: 0 };
 const THEMES = [["glass", "Стекло", "170 175 200"], ["violet", "Фиолет", "150 90 245"], ["blue", "Синий", "70 140 255"], ["rose", "Розовый", "245 95 160"],
-  ["emerald", "Изумруд", "60 200 140"], ["crimson", "Алый", "240 70 80"], ["amber", "Янтарь", "250 170 50"], ["gta", "Майами", "255 79 160"]];
+  ["emerald", "Изумруд", "60 200 140"], ["crimson", "Алый", "240 70 80"], ["amber", "Янтарь", "250 170 50"], ["gta", "Майами", "255 79 160"],
+  ["ocean", "Океан", "40 195 215"], ["sunset", "Закат", "255 118 72"], ["lime", "Лайм", "110 180 45"], ["indigo", "Индиго", "105 110 255"], ["graphite", "Графит", "165 170 190"], ["mocha", "Мокко", "205 148 98"]];
 const NAV = [["home", "Главная", "home"], ["search", "Поиск", "search"], ["library", "Библиотека", "lib"], ["playlists", "Плейлисты", "music"], ["friends", "Друзья", "users"]];
 const ui = {};
 const nick = () => ME.profile?.nick || S.user.nick;
@@ -298,10 +299,11 @@ ui.tick = force => {
   if (np) { np.style.width = f + "%"; $("#npt0").textContent = fmtMs(pos); $("#npt1").textContent = fmtMs(dur) }
 };
 /* YouTube-плеер лежит внутри приложения: на экране «Текст» поверх клипа или в нижней панели. Не отдельное окно и не скрыт */
+/* На экране «Текст» без клипа плеер YouTube не показываем (раньше он оставался висеть над текстом) */
 function dockYt() {
   const w = $("#ytw"); if (!w) return;
   if (Player.mode !== "yt") { w.classList.remove("show"); return }
-  const tgt = (NP.open && Player.clipMode && $("#npclip")) || $("#bartile"); if (!tgt) { w.classList.remove("show"); return }
+  const tgt = NP.open ? (Player.clipMode && $("#npclip")) : $("#bartile"); if (!tgt) { w.classList.remove("show"); return }
   const r = tgt.getBoundingClientRect(), a = $(".app").getBoundingClientRect();
   w.style.left = r.left - a.left + "px"; w.style.top = r.top - a.top + "px"; w.style.width = r.width + "px"; w.style.height = r.height + "px"; w.classList.add("show");
 }
@@ -573,7 +575,7 @@ async function boot() {
   buildMixes().then(() => { if (S.route === "home") fillHome() }).catch(() => { });
   loadMe().then(() => { topbar(); chrome(); if (S.route === "home") fillHome(); else if (S.route === "friends") friendsFill(); buildMixes().then(() => S.route === "home" && fillHome()).catch(() => { }); Jam.pollInvites(); Jam.resume(); touchPresence(null) })
     .catch(e => { if (e.status === 400 || e.status === 401) return logout(); toast(/relation|table|schema|PGRST/i.test(e.message) || e.status === 404 ? "В Supabase не выполнен supabase/schema.sql. Без него не работают друзья и профили" : "Облако: " + e.message, 9000) });
-  Upd.check(true);
+  Upd.check(true).then(i => { if (i) setTimeout(() => Upd.modal(i), 1800) });   // при запуске: если есть новая версия, спрашиваем «Обновить сейчас» или «Позже»
 }
 setInterval(async () => {
   if (!Sess || !ME.profile) return;

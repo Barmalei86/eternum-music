@@ -250,7 +250,6 @@ function catPause() {
   if (paused) { try { if (!cv) { cv = document.createElement("canvas"); cv.className = "catfz"; img.parentNode.append(cv) } cv.width = img.naturalWidth; cv.height = img.naturalHeight; cv.getContext("2d").drawImage(img, 0, 0) } catch { cv?.remove() } }
   else cv?.remove();
 }
-document.addEventListener("click", e => { if (e.target.closest("#npcat")) npCat() });   // клик: позвать другого котика
 
 /* ---------- Экран «Сейчас играет» ---------- */
 const NP = { open: false, key: null, ly: null, active: -1, word: -1, raf: 0, manual: 0, pend: false, adj: ld("et-adj", {}) };
@@ -277,7 +276,7 @@ function npRender() {
    </div></section>
    <section class="np-right"><div class="np-ly" id="npl"><p class="np-note">Ищу текст…</p></div><div class="np-src"><span id="nps"></span><span id="npd"></span><span class="adj" title="Сдвиг текста относительно звука"> · сдвиг текста <button data-adj="-500" aria-label="Текст раньше">−</button><span id="adjv">${((NP.adj[t.k] || 0) / 1000).toFixed(1)} с</span><button data-adj="500" aria-label="Текст позже">+</button></span></div></section>
   </div>
-  <div class="np-cat" id="npcat" title="Нажми, чтобы позвать другого котика"></div>`;
+  <div class="np-cat" id="npcat"></div>`;
   npCtl(); npCat();
   const key = t.k; Clip.hide();
   getLyrics(t).then(ly => { if (NP.key !== key) return; NP.ly = ly; npLyrics(ly); if (ly.clip && Player.mode === "au") Clip.show(ly.clip) });

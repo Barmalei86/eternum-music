@@ -3,8 +3,11 @@
    Режим "yt": встроенный YouTube-плеер (для треков Deezer/Apple, когда нет прямого потока). Он виден внутри приложения: в нижней панели и на экране «Текст».
    30-секундные превью не играются никогда. Треки из списков не удаляются. */
 const loadScript = src => new Promise((ok, no) => { const e = document.createElement("script"); e.src = src; e.onload = ok; e.onerror = () => no(new Error("Не загрузился " + src)); document.head.append(e) });
+/* Громкость: ползунок 0..100 превращается в усиление по кубу (на слух это плавнее). Нормальная громкость теперь около середины шкалы, а не у самого минимума */
+const volGain = v => Math.pow(Math.max(0, Math.min(100, v)) / 100, 3);
+const volInit = () => { let v = ld("et-vol", null); if (!ld("et-volc", false)) { v = v == null ? 70 : Math.round(100 * Math.cbrt(v / 100)); sv("et-vol", v); sv("et-volc", true) } return v == null ? 70 : v };   // старое значение пересчитываем, чтобы звучало так же
 const Player = {
-  a: null, yt: null, ytP: null, mode: null, cur: null, q: [], base: [], qi: 0, shuf: ld("et-shuf", false), rep: ld("et-rep", 0), playing: false, vol: ld("et-vol", 70),
+  a: null, yt: null, ytP: null, mode: null, cur: null, q: [], base: [], qi: 0, shuf: ld("et-shuf", false), rep: ld("et-rep", 0), playing: false, vol: volInit(),
   tries: 0, counted: false, lastTick: 0, tok: 0, cands: [], ci: 0, clipMode: false, okd: false, skips: 0, resolving: false, startPos: 0, pend: null, lastSave: 0,
   get t() { return this.cur ? Tk.get(this.cur) : null },
   get pos() { if (this.pend != null) return this.pend; try { return this.mode === "yt" ? (this.yt?.getCurrentTime?.() || 0) * 1000 : this.a ? this.a.currentTime * 1000 : 0 } catch { return 0 } },
@@ -13,7 +16,7 @@ const Player = {
 
   init() {
     if (this.a) return this.a;
-    const a = this.a = new Audio(); a.preload = "auto"; a.volume = this.vol / 100;
+    const a = this.a = new Audio(); a.preload = "auto"; a.volume = volGain(this.vol);
     const m = () => this.mode === "au";
     a.onloadedmetadata = () => { if (m() && this.cands.length && isFinite(a.duration)) { if (!this.fullOk(a.duration * 1000)) this.reject(); else this.okd = true } };
     a.onplaying = () => { if (!m()) return; this.tries = 0; this.skips = 0; this.set(true) };
@@ -65,7 +68,7 @@ const Player = {
     this.playing = auto; this.mode = null; this.media();
     if (needsResolve(t)) { this.resolving = true; ui.player(true); this.ev("track"); this.resolve(t, auto, this.tok); return }
     this.resolving = false; this.mode = "au";
-    a.src = t.uri; a.volume = this.vol / 100; if (pos) a.addEventListener("loadedmetadata", () => { a.currentTime = pos / 1000 }, { once: true });
+    a.src = t.uri; a.volume = volGain(this.vol); if (pos) a.addEventListener("loadedmetadata", () => { a.currentTime = pos / 1000 }, { once: true });
     if (auto) a.play().catch(e => { if (e.name !== "AbortError") this.fail() }); else a.pause();
     ui.player(true); this.ev("track"); this.prefetch();
   },
@@ -117,14 +120,14 @@ const Player = {
   },
   playAu(c, auto = true) {
     const a = this.init(); this.mode = "au"; this.clipMode = false; this.okd = false; try { this.yt?.stopVideo?.() } catch { }
-    a.src = c.au; a.volume = this.vol / 100; if (this.startPos) { const p = this.startPos; a.addEventListener("loadedmetadata", () => { a.currentTime = p / 1000 }, { once: true }) }
+    a.src = c.au; a.volume = volGain(this.vol); if (this.startPos) { const p = this.startPos; a.addEventListener("loadedmetadata", () => { a.currentTime = p / 1000 }, { once: true }) }
     if (auto) a.play().catch(() => { }); ui.player(true);
   },
   async playYt(c, auto = true, my = this.tok) {
     try { await this.ytInit() } catch { throw Object.assign(new Error("Не загрузился плеер YouTube. Проверь интернет"), { net: true }) }
     if (my !== this.tok) return;   // пока грузился плеер, трек уже сменили (например, зашли в сессию): старый не запускаем
     try { this.a?.pause() } catch { }
-    this.mode = "yt"; this.clipMode = c.clip; this.okd = false; this.yt.setVolume(this.vol);
+    this.mode = "yt"; this.clipMode = c.clip; this.okd = false; this.yt.setVolume(Math.round(volGain(this.vol) * 100));
     auto ? this.yt.loadVideoById(c.id, this.startPos / 1000) : this.yt.cueVideoById(c.id, this.startPos / 1000); ui.player();
   },
   ytInit() {
@@ -187,8 +190,8 @@ const Player = {
     ui.tick(true); this.ev("seek");
   },
   seekFrac(f) { this.seek(f * this.dur) },
-  setVol(v) { this.vol = v; sv("et-vol", v); if (this.a) this.a.volume = v / 100; try { this.yt?.setVolume?.(v) } catch { }
-    for (const id of ["vol", "npvol"]) { const e = document.getElementById(id); if (e && +e.value !== v) e.value = v } },
+  setVol(v) { this.vol = v; sv("et-vol", v); if (this.a) this.a.volume = volGain(v); try { this.yt?.setVolume?.(Math.round(volGain(v) * 100)) } catch { }
+    for (const id of ["vol", "npvol"]) { const e = document.getElementById(id); if (e && +e.value !== v) { e.value = v; if (typeof rngFill === "function") rngFill(e) } } },
   toggleShuf() { if (this.locked()) return; this.shuf = !this.shuf; sv("et-shuf", this.shuf); if (this.cur) { this.q = this.shuf ? this.shuffled(this.cur) : this.base.slice(); this.qi = Math.max(0, this.q.indexOf(this.cur)) } ui.player(); this.ev("queue") },
   cycleRep() { if (this.locked()) return; this.rep = (this.rep + 1) % 3; sv("et-rep", this.rep); ui.player() },
   enqueue(key, next) {
