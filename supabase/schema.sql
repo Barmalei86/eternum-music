@@ -158,6 +158,8 @@ create table if not exists public.jams (
   pos_ms int not null default 0,
   state_at timestamptz not null default now(),
   rev int not null default 0,
+  cmds jsonb not null default '[]'::jsonb,
+  cmd_seq int not null default 0,
   created_at timestamptz default now()
 );
 create table if not exists public.jam_members (
@@ -222,9 +224,13 @@ begin
     'id', r.id, 'host', r.host, 'queue', r.queue, 'idx', r.idx, 'playing', r.playing,
     'pos_ms', r.pos_ms, 'rev', r.rev,
     'age_ms', (extract(epoch from (now() - r.state_at)) * 1000)::int,
+    'now_ms', (extract(epoch from now()) * 1000)::bigint,
+    'cmd_seq', r.cmd_seq,
+    'cmds', case when r.host = auth.uid() then r.cmds else '[]'::jsonb end,
     'members', (select coalesce(jsonb_agg(jsonb_build_object('id', m.user_id, 'status', m.status)), '[]'::jsonb)
                 from public.jam_members m where m.jam_id = p_jam));
 end $$;
+
 
 create or replace function public.jam_set(p_jam uuid, p_queue jsonb, p_idx int, p_playing boolean, p_pos int)
 returns void language plpgsql security definer set search_path = public as $$
@@ -238,3 +244,39 @@ end $$;
 
 grant execute on function public.jam_get(uuid) to authenticated;
 grant execute on function public.jam_set(uuid, jsonb, int, boolean, int) to authenticated;
+-- Участник, который уже вошёл в сессию (приглашённый, но не принявший, команды слать не может)
+create or replace function public.is_jam_joined(j uuid)
+returns boolean language sql security definer stable set search_path = public as $$
+  select exists (select 1 from public.jams where id = j and host = auth.uid())
+      or exists (select 1 from public.jam_members where jam_id = j and user_id = auth.uid() and status = 'joined')
+$$;
+
+-- Команда от гостя хосту: {c: 'add' | 'pp' | 'next' | 'prev', ...}. Храним последние 30.
+create or replace function public.jam_cmd(p_jam uuid, p_cmd jsonb)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_jam_joined(p_jam) then raise exception 'Ты не участник сессии'; end if;
+  if jsonb_typeof(p_cmd) <> 'object' or length(p_cmd::text) > 30000 then raise exception 'Некорректная команда'; end if;
+  if coalesce(p_cmd->>'c', '') not in ('add', 'pp', 'next', 'prev') then raise exception 'Неизвестная команда'; end if;
+  update public.jams set
+    cmd_seq = cmd_seq + 1,
+    cmds = (select coalesce(jsonb_agg(e.value order by (e.value->>'n')::int), '[]'::jsonb)
+            from (select value from jsonb_array_elements(
+                    cmds || jsonb_build_array(p_cmd || jsonb_build_object('n', cmd_seq + 1, 'by', auth.uid(), 'at', (extract(epoch from now()) * 1000)::bigint)))
+                  order by (value->>'n')::int desc limit 30) e)
+  where id = p_jam;
+end $$;
+
+-- Хост подтверждает, что выполнил команды до номера p_upto включительно
+create or replace function public.jam_ack(p_jam uuid, p_upto int)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_jam_host(p_jam) then raise exception 'Только хост'; end if;
+  update public.jams set
+    cmds = (select coalesce(jsonb_agg(e.value), '[]'::jsonb) from jsonb_array_elements(cmds) e where (e.value->>'n')::int > p_upto)
+  where id = p_jam;
+end $$;
+
+
+grant execute on function public.jam_cmd(uuid, jsonb) to authenticated;
+grant execute on function public.jam_ack(uuid, int) to authenticated;

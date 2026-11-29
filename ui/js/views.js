@@ -93,7 +93,7 @@ const V = {
       <div class="acts"><button class="pbig" data-do="playpl" aria-label="Слушать">${ic("play", 22)}</button><button class="sq" data-do="shufpl" aria-label="Перемешать">${ic("shuf")}</button>
         ${own ? `<button class="sq" data-do="editpl" aria-label="Изменить">${ic("edit")}</button><button class="chip ${p.pub ? "on" : ""}" data-do="pubpl">${ic(p.pub ? "globe" : "lock")} ${p.pub ? "Открытый" : "Закрытый"}</button><button class="sq" data-do="delpl" aria-label="Удалить">${ic("trash")}</button>`
           : (p.kind !== "likes" && p.kind !== "hist" ? `<button class="chip" data-do="savepl">${ic("plus")} Сохранить себе</button>` : "")}
-        ${Jam.isHost() ? `<button class="chip" data-do="jamq">${ic("users")} В сессию</button>` : ""}</div></div></div>
+        ${Jam.active() ? `<button class="chip" data-do="jamq">${ic("users")} В сессию</button>` : ""}</div></div></div>
       <div id="pl-list">${p.tr.length ? listHtml(p.id, p.tr, { num: true, drag: own }) : '<p class="mut">Пока пусто.</p>'}</div>
       ${own ? `<div class="addbox gl"><h3>Давай найдём, что добавить</h3><label class="search gl">${ic("search")}<input id="padd" placeholder="Название трека или исполнитель…" autocomplete="off"></label><div id="padd-res" style="margin-top:8px"></div></div>` : ""}`;
   },
@@ -235,8 +235,8 @@ function chrome() {
   const lk = Player.locked();
   const yt = Player.mode === "yt";
   $("#bar").innerHTML = `<div class="np${yt ? " yt" : ""}" data-a="lyr">${yt ? '<span id="bartile" class="tile"></span>' : cv(t?.cover, t?.title || "E")}<div><b>${tt}</b><small>${Player.resolving ? "Ищу полную версию…" : ar}</small></div></div>
-   <div class="mid"><div class="ctl"><button data-a="shuf" class="${Player.shuf ? "on" : ""}" ${lk ? "disabled" : ""} aria-label="Перемешать">${ic("shuf")}</button><button data-a="prev" ${lk ? "disabled" : ""} aria-label="Назад">${ic("prev")}</button>
-     <button class="pbig" data-a="pp" ${lk ? "disabled" : ""} aria-label="Играть/пауза">${ic(Player.playing ? "pause" : "play")}</button><button data-a="next" ${lk ? "disabled" : ""} aria-label="Дальше">${ic("next")}</button>
+   <div class="mid"><div class="ctl"><button data-a="shuf" class="${Player.shuf ? "on" : ""}" ${lk ? "disabled" : ""} aria-label="Перемешать">${ic("shuf")}</button><button data-a="prev" aria-label="Назад">${ic("prev")}</button>
+     <button class="pbig" data-a="pp" aria-label="Играть/пауза">${ic(Player.playing ? "pause" : "play")}</button><button data-a="next" aria-label="Дальше">${ic("next")}</button>
      <button data-a="rep" class="${Player.rep ? "on" : ""}" ${lk ? "disabled" : ""} aria-label="Повтор">${ic(Player.rep === 2 ? "rep1" : "rep")}</button></div>
      <div class="seekrow"><span id="t0">0:00</span><div class="seek" data-seek><i id="pg"></i></div><span id="t1">${fmtMs(Player.dur)}</span></div></div>
    <div class="vol"><button class="lbtn jm ${Jam.active() ? "live" : ""}" data-a="jam" aria-label="Слушать вместе" title="Слушать вместе">${ic("users", 16)}<span>Вместе</span></button><button class="lbtn ${NP.open ? "on" : ""}" data-a="lyr" aria-label="Текст песни" title="Текст">${ic("lyr", 16)}<span>Текст</span></button>${ic("vol")}<input type="range" id="vol" min="0" max="100" value="${Player.vol}" aria-label="Громкость"></div>`;
@@ -296,7 +296,7 @@ function jamRender() {
   el.innerHTML = `<h4>Слушаем вместе · ${Jam.size()}/4</h4>
     <div class="mem">${avatar(hp)}<span class="t"><b>${esc(hp?.nick || "Хост")}</b><small>${ic("crown", 12)} хост</small></span></div>
     ${Jam.members.map(m => `<div class="mem">${avatar(m)}<span class="t"><b>${esc(m.nick || "…")}</b><small>${m.status === "joined" ? "слушает" : "приглашён"}</small></span>${host ? `<button class="ib" data-do="jkick:${m.id}" aria-label="Убрать">${ic("x", 16)}</button>` : ""}</div>`).join("")}
-    ${host ? `<div class="acts" style="margin-top:10px"><button class="pbtn" data-do="jpick">${ic("music", 16)} Выбрать треки</button>${!full && invitable.length ? `<button class="pbtn off" data-do="jinv">${ic("plus", 16)} Позвать</button>` : ""}</div>` : '<p class="mut" style="margin-top:8px">Треки выбирает хост. Громкость твоя.</p>'}
+    ${host ? `<div class="acts" style="margin-top:10px"><button class="pbtn" data-do="jpick">${ic("music", 16)} Выбрать треки</button>${!full && invitable.length ? `<button class="pbtn off" data-do="jinv">${ic("plus", 16)} Позвать</button>` : ""}</div>` : `<div class="acts" style="margin-top:10px"><button class="pbtn" data-do="jpick">${ic("music", 16)} Добавить треки</button></div><p class="mut" style="margin-top:8px">Свои треки можно добавлять в общую очередь, ставить на паузу и пропускать. Громкость твоя.</p>`}
     <div class="acts"><button class="pbtn off" data-do="jleave">${host ? "Завершить сессию" : "Выйти"}</button></div>
     ${q.length ? `<h4 style="margin-top:14px">Очередь</h4><div class="q">${q.map(k => { const t = Tk.get(k); return t ? `<div class="qi ${k === Player.cur ? "cur" : ""}">${cv(t.cover, t.title).replace("<span", '<span style="width:28px;height:28px;border-radius:6px;font-size:12px"')}<b>${esc(t.title)}</b><small class="mut">${esc(t.artist)}</small></div>` : "" }).join("")}</div>` : ""}`;
 }
@@ -332,7 +332,7 @@ function trackMenu(k, x, y, listId) {
   const t = Tk.get(k); if (!t) return; const own = listId && PL.get(listId)?.kind === "mine" ? PL.get(listId) : null, host = Jam.isHost();
   menu([
     { t: isLiked(k) ? "Убрать из любимых" : "В любимые", ic: isLiked(k) ? "heartf" : "heart", f: () => DO.like(k) },
-    { t: "Играть следующим", ic: "queue", f: () => host ? Jam.hostAdd([k]) : Player.enqueue(k, true) }, { t: "В очередь", ic: "queue", f: () => host ? Jam.hostAdd([k]) : Player.enqueue(k) },
+    { t: "Играть следующим", ic: "queue", f: () => host ? Jam.hostAdd([k], true) : Player.enqueue(k, true) }, { t: "В очередь", ic: "queue", f: () => host ? Jam.hostAdd([k]) : Player.enqueue(k) },
     "-", { t: "Добавить в плейлист", ic: "plus", sub: 1, f: () => addMenu(k, x, y) },
     ...(own ? [{ t: "Убрать из этого плейлиста", ic: "trash", cls: "danger", f: () => { plRemove(own, k); const l = $("#pl-list"); if (l) { l.innerHTML = own.tr.length ? listHtml(own.id, own.tr, { num: true, drag: true }) : '<p class="mut">Пока пусто.</p>'; watchMore() } } }] : []),
     ...(t.aid != null ? ["-", { t: "Перейти к артисту", ic: "user", f: () => go("artist", String(t.aid)) }, { t: isFollowing("au:" + t.aid) ? "Отписаться от артиста" : "Подписаться на артиста", ic: "users", f: () => toggleFollow({ key: "au:" + t.aid, name: t.artist, img: undefined }).then?.(() => 0) || toast(isFollowing("au:" + t.aid) ? "Вы подписались на " + t.artist : "Подписка снята") }] : [])
@@ -381,12 +381,12 @@ function editProfileModal() {
 }
 function pickerModal() {
   const srcs = [plById("likes"), ...ME.pls, ...Mix.ids.map(id => PL.get(id)), ...Cat.ids.map(id => PL.get(id))].filter(p => p && p.tr.length);
-  const m = modal(`<h3>Что будем слушать?</h3><label class="search gl" style="max-width:none;height:44px">${ic("search")}<input id="pks" placeholder="Найти трек и добавить…" autocomplete="off"></label><div class="pk" id="pkl"></div>`, "wide");
-  const list = $("#pkl", m), show = () => { list.innerHTML = srcs.map((p, i) => `<div class="row">${plCv(p)}<span class="t"><b>${esc(p.name)}</b><small>${plu(p.tr.length)}</small></span><button class="pbtn" data-pp="${i}">Играть</button><button class="pbtn off" data-pa="${i}">+ В очередь</button></div>`).join("") };
+  const m = modal(`<h3>${Jam.guest() ? "Добавить в общую очередь" : "Что будем слушать?"}</h3><label class="search gl" style="max-width:none;height:44px">${ic("search")}<input id="pks" placeholder="Найти трек и добавить…" autocomplete="off"></label><div class="pk" id="pkl"></div>`, "wide");
+  const list = $("#pkl", m), show = () => { list.innerHTML = srcs.map((p, i) => `<div class="row">${plCv(p)}<span class="t"><b>${esc(p.name)}</b><small>${plu(p.tr.length)}</small></span>${Jam.guest() ? "" : `<button class="pbtn" data-pp="${i}">Играть</button>`}<button class="pbtn off" data-pa="${i}">+ В очередь</button></div>`).join("") };
   show();
   m.onclick = e => { const b = e.target.closest("button"); if (!b) return;
-    if (b.dataset.pp != null) { Jam.hostPlay(srcs[+b.dataset.pp].tr, 0); closeModal(); toast("Играет у всех в сессии") } else if (b.dataset.pa != null) Jam.hostAdd(srcs[+b.dataset.pa].tr);
-    else if (b.dataset.pt) { Jam.hostAdd([b.dataset.pt]); b.textContent = "✓"; b.disabled = true } };
+    if (b.dataset.pp != null) { if (!Jam.isHost()) return; Jam.hostPlay(srcs[+b.dataset.pp].tr, 0); closeModal(); toast("Играет у всех в сессии") } else if (b.dataset.pa != null) Jam.add(srcs[+b.dataset.pa].tr);
+    else if (b.dataset.pt) { Jam.add([b.dataset.pt]); b.textContent = "✓"; b.disabled = true } };
   $("#pks", m).oninput = debounce(async e => { const q = e.target.value.trim(); if (q.length < 2) return show(); list.innerHTML = '<div class="spin"></div>';
     try { const ks = (await searchTracks(q)).slice(0, 30); list.innerHTML = ks.map(k => { const t = Tk.get(k); return `<div class="row">${cv(t.cover, t.title)}<span class="t"><b>${esc(t.title)}</b><small>${esc(t.artist)}</small></span><button class="pbtn" data-pt="${esc(k)}">+</button></div>` }).join("") } catch (er) { list.innerHTML = `<p class="mut">${esc(er.message)}</p>` } }, 400);
 }
@@ -410,7 +410,7 @@ const DO = {
   fno: async id => { const f = ME.incoming.find(x => x.id === id); try { await respondFriend(f.fid, false); refreshSocial() } catch (e) { toast(e.message) } },
   fcancel: async id => { try { await removeFriend(id); refreshSocial() } catch (e) { toast(e.message) } },
   fdel: async id => { if (await confirmBox("Удалить из друзей?")) { try { await removeFriend(id); refreshSocial() } catch (e) { toast(e.message) } } },
-  jam: id => Jam.start(id), jamq: () => { const p = plById(S.param); Jam.hostAdd(p.tr) }, jpick: () => pickerModal(),
+  jam: id => Jam.start(id), jamq: () => { const p = plById(S.param); Jam.add(p.tr) }, jpick: () => pickerModal(),
   jinv: () => { const el = $("#jam"), cand = ME.friends.filter(f => f.id !== Jam.host && !Jam.members.some(m => m.id === f.id)); const r = el.getBoundingClientRect(); menu(cand.map(f => ({ t: f.nick, ic: "user", f: () => Jam.start(f.id) })), r.left + 20, r.top + 120) },
   jleave: async () => { if (await confirmBox(Jam.isHost() ? "Завершить сессию для всех?" : "Выйти из сессии?", Jam.isHost() ? "Завершить" : "Выйти")) Jam.leave() },
   jkick: async id => { try { await sb("DELETE", `jam_members?jam_id=eq.${Jam.id}&user_id=eq.${id}`); Jam.refresh() } catch (e) { toast(e.message) } },

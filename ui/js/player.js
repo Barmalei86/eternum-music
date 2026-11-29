@@ -37,7 +37,7 @@ const Player = {
 
   /* Запуск трека; ctx - список ключей, из которого играем */
   play(key, ctx) {
-    if (this.locked()) return toast("Треки выбирает хост сессии");
+    if (this.locked()) return Jam.add([key], false);   // гость: трек уходит в общую очередь
     if (ctx && ctx.length) { this.base = ctx.slice(); this.q = this.shuf ? this.shuffled(key) : ctx.slice(); this.qi = Math.max(0, this.q.indexOf(key)) }
     else if (!this.q.length) { this.q = this.base = [key]; this.qi = 0 }
     else { this.qi = this.q.indexOf(key); if (this.qi < 0) { this.qi = this.q.indexOf(this.cur) + 1; this.q.splice(this.qi, 0, key); this.base.push(key) } }
@@ -53,7 +53,13 @@ const Player = {
     if (auto) a.play().catch(e => { if (e.name !== "AbortError") this.fail() }); else a.pause();
     ui.player(true); this.ev("track"); this.prefetch();
   },
-  stopEngines() { try { this.a?.pause() } catch { } try { this.yt?.pauseVideo?.() } catch { } },
+  stopEngines() { try { this.a?.pause() } catch { } try { this.yt?.stopVideo?.() } catch { } },   // stopVideo, а не pauseVideo: видео, которое ещё грузится, не должно стартовать само
+  /* Принудительно включить или поставить на паузу в том режиме, в котором трек реально играет (для гостя сессии) */
+  setPlay(on) {
+    if (!this.cur || this.resolving || !this.mode) return;
+    if (this.mode === "yt") { if (on && !this.playing) this.yt?.playVideo?.(); else if (!on && this.playing) this.yt?.pauseVideo?.() }
+    else { const a = this.a; if (!a) return; if (on && a.paused) a.play().catch(() => { }); else if (!on && !a.paused) a.pause() }
+  },
 
   /* Треки чартов: ищем полную версию в момент запуска */
   async resolve(t, auto, my) {
@@ -72,7 +78,7 @@ const Player = {
     while (this.ci < this.cands.length) {
       if (my !== this.tok) return;
       const c = this.cands[this.ci];
-      try { c.au ? this.playAu(c, auto) : await this.playYt(c, auto); return }
+      try { c.au ? this.playAu(c, auto) : await this.playYt(c, auto, my); return }
       catch (e) { if (e.net) { this.playing = false; ui.player(); return toast(e.message) } this.ci++ }
     }
     if (!this.deep && needsResolve(this.t)) {   // все варианты не сыграли: ищем ещё (Topic-версии и другие загрузки)
@@ -98,8 +104,9 @@ const Player = {
     a.src = c.au; a.volume = this.vol / 100; if (this.startPos) { const p = this.startPos; a.addEventListener("loadedmetadata", () => { a.currentTime = p / 1000 }, { once: true }) }
     if (auto) a.play().catch(() => { }); ui.player(true);
   },
-  async playYt(c, auto = true) {
+  async playYt(c, auto = true, my = this.tok) {
     try { await this.ytInit() } catch { throw Object.assign(new Error("Не загрузился плеер YouTube. Проверь интернет"), { net: true }) }
+    if (my !== this.tok) return;   // пока грузился плеер, трек уже сменили (например, зашли в сессию): старый не запускаем
     try { this.a?.pause() } catch { }
     this.mode = "yt"; this.clipMode = c.clip; this.okd = false; this.yt.setVolume(this.vol);
     auto ? this.yt.loadVideoById(c.id, this.startPos / 1000) : this.yt.cueVideoById(c.id, this.startPos / 1000); ui.player();
@@ -136,7 +143,7 @@ const Player = {
   },
   shuffled(first) { const rest = this.base.filter(k => k !== first); return [first, ...shuf(rest, String(Math.random()))] },
   next(auto, skip) {
-    if (this.locked()) return;
+    if (this.locked()) return auto ? undefined : Jam.remote("next");
     if (!this.q.length) return;
     if (auto && this.rep === 2 && !skip) return this.load(this.cur, true);
     if (this.qi + 1 < this.q.length) this.qi++;
@@ -145,12 +152,12 @@ const Player = {
     this.load(this.q[this.qi], true);
   },
   prev() {
-    if (this.locked()) return;
+    if (this.locked()) return Jam.remote("prev");
     if (this.pos > 3000 || this.qi === 0) { this.seek(0); return }
     this.qi--; this.load(this.q[this.qi], true);
   },
   toggle() {
-    if (this.locked()) return toast("Паузой управляет хост сессии");
+    if (this.locked()) return Jam.remote("pp");
     if (!this.cur) return;
     if (this.mode === "yt") { this.playing ? this.yt.pauseVideo() : this.yt.playVideo(); return }
     const a = this.init(); if (a.paused) a.play().catch(() => this.fail()); else a.pause();
@@ -167,7 +174,7 @@ const Player = {
   toggleShuf() { if (this.locked()) return; this.shuf = !this.shuf; sv("et-shuf", this.shuf); if (this.cur) { this.q = this.shuf ? this.shuffled(this.cur) : this.base.slice(); this.qi = Math.max(0, this.q.indexOf(this.cur)) } ui.player(); this.ev("queue") },
   cycleRep() { if (this.locked()) return; this.rep = (this.rep + 1) % 3; sv("et-rep", this.rep); ui.player() },
   enqueue(key, next) {
-    if (this.locked()) return toast("Очередь собирает хост");
+    if (this.locked()) return Jam.add([key], next);
     if (!this.cur) return this.play(key, [key]);
     const at = next ? this.qi + 1 : this.q.length; this.q.splice(at, 0, key); if (!this.base.includes(key)) this.base.push(key);
     toast(next ? "Сыграет следующим" : "Добавлено в очередь");
