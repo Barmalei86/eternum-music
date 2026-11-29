@@ -364,3 +364,59 @@ h1 .hn { font-style: normal }
 .gt { display: flex; align-items: baseline; justify-content: space-between; gap: 12px }
 h3.gt { font-size: 17px; margin: 16px 0 10px }
 .gmore { margin-top: 12px }
+
+/* ---------- Анимации ---------- */
+:root { --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.34, 1.45, .64, 1) }
+@keyframes vin { from { opacity: 0; transform: translateY(12px) } }
+@keyframes rise { from { opacity: 0; transform: translateY(16px) scale(.97) } }
+@keyframes popin { from { opacity: 0; transform: translateY(-10px) scale(.95) } }
+@keyframes popout { to { opacity: 0; transform: translateY(-10px) scale(.95) } }
+@keyframes fadein { from { opacity: 0 } }
+@keyframes boxin { from { opacity: 0; transform: translateY(18px) scale(.94) } }
+@keyframes npin { from { opacity: 0; transform: scale(1.025) } }
+@keyframes thump { 40% { transform: scale(.88) } 70% { transform: scale(1.06) } }
+
+/* смена экрана: всё въезжает снизу, карточки и треки по очереди */
+.view.enter > * { animation: vin .42s var(--ease) both }
+.view.enter .grid > *, .view.enter .tr { animation: rise .5s var(--ease) both }
+.view.enter .grid > :nth-child(1), .view.enter .tr:nth-child(1) { animation-delay: 0.03s }
+.view.enter .grid > :nth-child(2), .view.enter .tr:nth-child(2) { animation-delay: 0.06s }
+.view.enter .grid > :nth-child(3), .view.enter .tr:nth-child(3) { animation-delay: 0.09s }
+.view.enter .grid > :nth-child(4), .view.enter .tr:nth-child(4) { animation-delay: 0.12s }
+.view.enter .grid > :nth-child(5), .view.enter .tr:nth-child(5) { animation-delay: 0.15s }
+.view.enter .grid > :nth-child(6), .view.enter .tr:nth-child(6) { animation-delay: 0.18s }
+.view.enter .grid > :nth-child(7), .view.enter .tr:nth-child(7) { animation-delay: 0.21s }
+.view.enter .grid > :nth-child(8), .view.enter .tr:nth-child(8) { animation-delay: 0.24s }
+.view.enter .grid > :nth-child(9), .view.enter .tr:nth-child(9) { animation-delay: 0.27s }
+.view.enter .grid > :nth-child(10), .view.enter .tr:nth-child(10) { animation-delay: 0.30s }
+.view.enter .grid > :nth-child(11), .view.enter .tr:nth-child(11) { animation-delay: 0.33s }
+.view.enter .grid > :nth-child(12), .view.enter .tr:nth-child(12) { animation-delay: 0.36s }
+.view.enter .grid > :nth-child(n+13), .view.enter .tr:nth-child(n+13) { animation-delay: .4s }
+
+/* всплывающие панели, меню и окна */
+.pop:not([hidden]) { animation: popin .26s var(--spring) both; transform-origin: top right }
+.pop.out { animation: popout .17s ease-in both; pointer-events: none }
+.ctx { animation: popin .18s var(--ease) both; transform-origin: top left }
+.mdl { animation: fadein .2s ease both } .mdl .mbox { animation: boxin .32s var(--spring) both }
+#np:not([hidden]) { animation: npin .34s var(--ease) both }
+#auth:not([hidden]) { animation: fadein .3s ease both }
+
+/* кнопки: плавный отклик и «нажатие» */
+.pbtn, .ib, .lbtn, .tbb, .nav button, .pl, .ctl button, .wc button, .th { transition: transform .14s var(--ease), background-color .2s, color .2s, border-color .2s, box-shadow .25s, filter .2s, opacity .2s }
+.pbtn:active, .ib:active, .lbtn:active, .tbb:active, .nav button:active, .pl:active, .ctl button:active, .th:active { transform: scale(.94) }
+.pbtn:hover { filter: brightness(1.08) }
+.nav button svg { transition: transform .25s var(--spring) } .nav button:hover svg { transform: scale(1.12) }
+.tr { transition: background-color .18s }
+.tr .cv, .card .cv { transition: transform .3s var(--ease), box-shadow .3s }
+.card:hover .cv { transform: scale(1.025); box-shadow: 0 12px 30px rgb(0 0 0 / .35) }
+.card { transition: transform .25s var(--ease), background-color .2s }
+.tr:active { transform: scale(.995) }
+
+/* плеер: большая кнопка «играть» пульсирует при нажатии и мягко светится, пока играет музыка */
+.ctl .pbig { border-radius: 50%; transition: transform .14s var(--ease), box-shadow .3s }
+.ctl .pbig:active { animation: thump .3s var(--ease) }
+.bar .np .cv { transition: transform .3s var(--spring) } .bar .np:hover .cv { transform: scale(1.06) rotate(-2deg) }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important }
+}

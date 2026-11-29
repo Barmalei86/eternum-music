@@ -306,6 +306,27 @@ ui.jam = (show, only) => {
   if (!el.hidden) jamRender(); const b = $('[data-a="jam"]'); if (b) b.classList.toggle("live", Jam.active());
 };
 
+/* Панель «Слушать вместе» закрывается сама через 8 секунд, если её не трогать.
+   Пока курсор над панелью или открыто её окно (выбор треков, список друзей), она не закрывается. Клик мимо панели тоже закрывает. */
+const JAM_IDLE = 8000; let jamT = 0, jamOutT = 0;
+function jamArm() {
+  clearTimeout(jamT); const el = $("#jam"); if (!el || el.hidden) return;
+  jamT = setTimeout(() => { const j = $("#jam"); if (!j || j.hidden) return; if (j.matches(":hover") || $("#mdl") || $("#ctx")) return jamArm(); jamClose() }, JAM_IDLE);
+}
+function jamClose() {
+  const el = $("#jam"); if (!el || el.hidden) return; clearTimeout(jamT); clearTimeout(jamOutT);
+  el.classList.add("out"); jamOutT = setTimeout(() => { el.hidden = true; el.classList.remove("out") }, 170);
+}
+(() => {
+  const el = $("#jam"); if (!el) return;
+  // панель открылась любым способом (кнопка, приглашение, начало сессии): запускаем таймер
+  new MutationObserver(() => { if (!el.hidden) { clearTimeout(jamOutT); el.classList.remove("out"); jamArm() } else clearTimeout(jamT) }).observe(el, { attributes: true, attributeFilter: ["hidden"] });
+  el.addEventListener("pointerenter", () => clearTimeout(jamT));
+  el.addEventListener("pointerleave", jamArm);
+  el.addEventListener("pointerdown", jamArm);
+  document.addEventListener("pointerdown", e => { if (!el.hidden && !e.target.closest('#jam,[data-a="jam"],#ctx,#mdl,[data-do^="jam"]')) jamClose() }, true);
+})();
+
 /* ---------- меню и окна ---------- */
 function trackMenu(k, x, y, listId) {
   const t = Tk.get(k); if (!t) return; const own = listId && PL.get(listId)?.kind === "mine" ? PL.get(listId) : null, host = Jam.isHost();
@@ -411,7 +432,7 @@ document.addEventListener("click", e => {
   const th = e.target.closest(".th[data-theme]"); if (th) { S.theme = th.dataset.theme; sv("et-theme", S.theme); document.body.dataset.theme = S.theme; $$(".th").forEach(x => x.classList.toggle("on", x === th)); return }
   const tg = e.target.closest("[data-tg]"); if (tg) { tg.classList.toggle("on"); sv("et-" + tg.dataset.tg, tg.classList.contains("on")); return }
   const a = e.target.closest("[data-a]"); if (a) {
-    const k = a.dataset.a; if (k === "lyr") npToggle(); else if (k === "jam") { const j = $("#jam"); j.hidden = !j.hidden; $("#bellp").hidden = true; jamRender() }
+    const k = a.dataset.a; if (k === "lyr") npToggle(); else if (k === "jam") { const j = $("#jam"); if (j.hidden) { j.hidden = false; jamRender() } else jamClose(); $("#bellp").hidden = true }
     else if (k === "pp") Player.toggle(); else if (k === "next") Player.next(); else if (k === "prev") Player.prev(); else if (k === "shuf") Player.toggleShuf(); else if (k === "rep") Player.cycleRep(); return
   }
   const adj = e.target.closest("[data-adj]"); if (adj && NP.key) { NP.adj[NP.key] = (NP.adj[NP.key] || 0) + +adj.dataset.adj; sv("et-adj", NP.adj); const v = $("#adjv"); if (v) v.textContent = ((NP.adj[NP.key] || 0) / 1000).toFixed(1) + " с"; return }
@@ -495,6 +516,8 @@ function showAuth() {
 function render() {
   document.body.dataset.theme = S.theme; const v = $("#view"); const tk = ++S.tk;
   v.innerHTML = (V[S.route] || V.home)(); v.scrollTop = 0; $("#bellp").hidden = true; chrome(); topbar();
+  // анимация появления экрана: заголовки, карточки и треки «въезжают» по очереди (только первые ~1.5 с, потом обновления без анимации)
+  v.classList.remove("enter"); void v.offsetWidth; v.classList.add("enter"); clearTimeout(v._enT); v._enT = setTimeout(() => v.classList.remove("enter"), 1500);
   $("#back").style.visibility = S.stack.length ? "visible" : "hidden";
   const a = A[S.route]; if (a) a(tk); watchMore();
 }

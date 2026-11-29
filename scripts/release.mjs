@@ -20,6 +20,8 @@ const remote = out("git remote get-url origin");
 const m = /github\.com[:/]([^/]+\/[^/.]+?)(?:\.git)?$/.exec(remote);
 if (!m) fail("Не нашёл репозиторий GitHub (git remote origin). Сначала выложи проект по гайду в README.");
 const repo = m[1];
+// сначала забираем с GitHub то, что могли залить из другой папки или с другого компа (иначе push отклонят)
+try { run("git pull --no-rebase --no-edit") } catch { fail("Не получилось подтянуть изменения с GitHub (git pull). Скинь вывод в чат") }
 const cfg = readFileSync("ui/config.js", "utf8");
 const rr = /UPDATE_REPO:\s*"([^"]*)"/.exec(cfg);
 if (rr && rr[1] !== repo) {
