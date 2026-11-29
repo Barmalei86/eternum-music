@@ -77,10 +77,10 @@ const Roulette = {
   },
 
   // ставит ленту так, чтобы карточка i (+сдвиг) была под стрелкой
-  center(i, off = 0, anim = false) {
+  center(i, off = 0) {
     const s = $("#rstrip"), w = s?.parentElement; if (!s) return 0;
     const x = w.clientWidth / 2 - (i * ROU_CARD + (ROU_CARD - 8) / 2) - off;
-    s.style.transition = anim ? "" : "none"; s.style.transform = `translateX(${x}px)`; return x;
+    s.style.transition = "none"; s.style.transform = `translateX(${x}px)`; return x;
   },
 
   spin() {
@@ -93,25 +93,24 @@ const Roulette = {
     if (this.pool.gold?.length && Math.random() < .5) items[WIN + (Math.random() < .5 ? 1 : -1)] = { tier: ROU_TIERS[3], k: this.pool.gold[Math.floor(Math.random() * this.pool.gold.length)] };
     const win = items[WIN];
     s.innerHTML = items.map((x, i) => this.card(x, i)).join("");
-    this.center(2);
-    void s.offsetWidth;
+    // анимация через requestAnimationFrame, а не CSS transition: так она работает,
+    // даже если в Windows выключены «эффекты анимации» (prefers-reduced-motion)
+    const x0 = this.center(2);
     const off = (Math.random() - .5) * (ROU_CARD - 30);   // останавливаемся не ровно по центру карточки
-    const dur = 6200 + Math.random() * 1200;
-    s.style.transition = `transform ${dur}ms cubic-bezier(.06, .72, .12, 1)`;
-    const x0 = parseFloat(s.style.transform.slice(11)) || 0;
-    const x1 = this.center(WIN, off, true);
-    // щелчки при прохождении карточек под стрелкой
-    let lastIdx = -1; const t0 = performance.now(), wc = s.parentElement.clientWidth / 2;
-    const tick = () => {
-      if (!this.spinning || !$("#rstrip")) return;
-      const tr = getComputedStyle(s).transform, cx = tr && tr !== "none" ? new DOMMatrix(tr).m41 : x0;
-      const idx = Math.floor((wc - cx) / ROU_CARD);
-      if (idx !== lastIdx) { if (lastIdx >= 0) this.click(); lastIdx = idx }
-      if (performance.now() - t0 < dur + 100) requestAnimationFrame(tick);
+    const wc = s.parentElement.clientWidth / 2;
+    const x1 = wc - (WIN * ROU_CARD + (ROU_CARD - 8) / 2) - off;
+    const dur = 6200 + Math.random() * 1200, t0 = performance.now();
+    const ease = t => 1 - Math.pow(1 - t, 4);   // быстрый старт, долгое плавное торможение
+    let lastIdx = Math.floor((wc - x0) / ROU_CARD);
+    const frame = now => {
+      if (!this.spinning || !$("#rstrip")) { this.spinning = false; return }
+      const p = Math.min(1, (now - t0) / dur), x = x0 + (x1 - x0) * ease(p);
+      s.style.transform = `translateX(${x}px)`;
+      const idx = Math.floor((wc - x) / ROU_CARD);
+      if (idx !== lastIdx) { this.click(); lastIdx = idx }   // щелчок на каждой карточке под стрелкой
+      if (p < 1) requestAnimationFrame(frame); else setTimeout(() => this.done(win, WIN), 250);
     };
-    requestAnimationFrame(tick);
-    setTimeout(() => this.done(win, WIN), dur + 150);
-    void x1;
+    requestAnimationFrame(frame);
   },
 
   done(win, idx) {
