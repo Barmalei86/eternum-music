@@ -1,6 +1,6 @@
 [package]
 name = "eternum-music"
-version = "1.2.4"
+version = "1.2.5"
 description = "Eternum Music"
 edition = "2021"
 
