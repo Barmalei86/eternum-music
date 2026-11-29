@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use std::{collections::HashMap, time::Duration};
 
+mod discord;
+
 const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36 EternumMusic";
 
 #[derive(serde::Serialize)]
@@ -112,13 +114,20 @@ fn run_installer(app: tauri::AppHandle, path: String) -> Result<(), String> {
     }
 }
 
+// Статус в Discord («Слушает Eternum Music»). Возвращает, подключены ли к Discord сейчас
+#[tauri::command]
+fn discord_presence(app_id: String, activity: Option<String>) -> Result<bool, String> {
+    discord::update(app_id, activity)
+}
+
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             open_url,
             http,
             download_file,
-            run_installer
+            run_installer,
+            discord_presence
         ])
         .run(tauri::generate_context!())
         .expect("ошибка запуска Eternum Music");
