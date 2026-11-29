@@ -306,18 +306,19 @@ body.np-open .view { overflow: hidden }
 @keyframes cattl { from { transform: rotate(calc(var(--tl) * -1)) } to { transform: rotate(var(--tl)) } }
 
 /* ---------- Логотип слева: надпись Eternum / Music с неоном цвета темы. В теме «Майами» шрифт в стиле GTA ---------- */
-@font-face { font-family: "Pricedown"; src: local("Pricedown"), local("Pricedown Bl"), url("../fonts/pricedown.ttf") format("truetype"); font-display: swap }
+/* шрифт Pricedown объявлен в css/pricedown.css (встроен в файл) */
 .logo { display: flex; justify-content: center; margin: 2px 0 16px }
 .logo svg.lgs { display: block; width: 186px; height: 76px; max-width: 100%; overflow: visible; color: rgb(var(--acc));
   filter: drop-shadow(0 0 2px rgb(var(--acc))) drop-shadow(0 0 9px rgb(var(--acc))) drop-shadow(0 0 22px rgb(var(--acc) / .85)); animation: neonp 4.2s ease-in-out infinite alternate }
 .logo .lg-a { font-family: "Monoton", "Tilt Neon", cursive; font-size: 33px; fill: color-mix(in srgb, rgb(var(--acc)) 28%, #fff); stroke: color-mix(in srgb, rgb(var(--acc)) 60%, #fff); stroke-width: .5 }
 .logo .lg-b { font-family: "Tilt Neon", "Monoton", cursive; font-size: 17px; fill: color-mix(in srgb, rgb(var(--acc)) 45%, #fff); stroke: none; letter-spacing: .1em }
+.logo svg.lgs text { text-rendering: geometricPrecision }
 .logo .lgm { display: none }
 @keyframes neonp { from { filter: drop-shadow(0 0 2px rgb(var(--acc))) drop-shadow(0 0 7px rgb(var(--acc))) drop-shadow(0 0 16px rgb(var(--acc) / .7)) } to { filter: drop-shadow(0 0 3px rgb(var(--acc))) drop-shadow(0 0 12px rgb(var(--acc))) drop-shadow(0 0 28px rgb(var(--acc) / .95)) } }
 /* Майами: шрифт как в GTA (Pricedown; если файла нет, похожий Bowlby One), розово-оранжевая заливка, белая обводка, розово-голубой неон */
 body[data-theme=gta] .logo svg.lgs { animation-name: neonm; filter: drop-shadow(0 0 3px #ff4fa0) drop-shadow(0 0 10px #ff4fa0) drop-shadow(0 0 22px rgb(0 229 255 / .75)) }
 body[data-theme=gta] .logo .lg-a { font-family: "Pricedown", "Bowlby One", Impact, sans-serif; font-size: 36px; fill: url(#lgGta); stroke: #fff; stroke-width: 2.6px; stroke-linejoin: round; paint-order: stroke fill }
-body[data-theme=gta] .logo .lg-b { font-family: "Pricedown", "Bowlby One", Impact, sans-serif; font-size: 18px; fill: #00e5ff; stroke: #fff; stroke-width: 1.8px; stroke-linejoin: round; paint-order: stroke fill; letter-spacing: .12em }
+body[data-theme=gta] .logo .lg-b { font-family: "Pricedown", "Bowlby One", Impact, sans-serif; transform: translateX(26px); font-size: 28px; fill: url(#lgGtaB); stroke: #fff; stroke-width: 2.2px; stroke-linejoin: round; paint-order: stroke fill; letter-spacing: .12em }
 @keyframes neonm { from { filter: drop-shadow(0 0 3px #ff4fa0) drop-shadow(0 0 8px #ff4fa0) drop-shadow(0 0 16px rgb(0 229 255 / .6)) } to { filter: drop-shadow(0 0 4px #ff4fa0) drop-shadow(0 0 14px #ff4fa0) drop-shadow(0 0 28px rgb(0 229 255 / .9)) } }
 @media (max-width: 760px) { .logo svg.lgs { display: none } .logo .lgm { display: block } }
 @media (prefers-reduced-motion: reduce) { .logo svg.lgs { animation: none } }
@@ -333,3 +334,26 @@ h1 .hn { font-style: normal }
 .np-cat canvas.catfz { position: absolute; inset: 0; width: 100%; height: 100% }
 .np-cat.pz img.catgif { visibility: hidden }
 .np-cat:hover img.catgif, .np-cat:hover canvas.catfz { box-shadow: 0 0 0 1px rgb(var(--acc) / .8), 0 16px 44px rgb(0 0 0 / .5), 0 0 52px rgb(var(--acc) / .7) }
+
+/* Перенос плейлистов (Настройки) */
+.impr { flex-wrap: wrap }
+.impl { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 260px }
+.imp { display: flex; gap: 8px; flex: 1 1 300px; justify-content: flex-end }
+.lnk { flex: 1; min-width: 150px; max-width: 380px; height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: rgb(0 0 0 / .25); color: var(--txt); font: inherit; outline: 0; user-select: text }
+.lnk:focus { border-color: rgb(var(--acc)) } .lnk:disabled { opacity: .55 }
+.dot { width: 14px; height: 14px; border-radius: 50%; flex: none }
+
+/* ---------- Друзья: ник виден полностью ---------- */
+/* карточка человека шире (440-520px) и сама переносит кнопки на вторую строку, если места не хватает. Раньше при одной карточке она сжималась до 260px и ник обрезался до одной буквы */
+.ppl { grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 520px)); justify-content: start }
+.pp { flex-wrap: wrap; row-gap: 8px }
+.pp .t { flex: 1 1 180px; min-width: 180px }
+.pp b { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+.pp .btns { margin-left: auto; flex: none }
+.avs button { width: 96px }
+.avs small { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+
+/* ---------- Экран «Текст»: громкость ---------- */
+.np-vol { display: flex; align-items: center; gap: 12px; margin: 6px 10px 2px; color: var(--mut) }
+.np-vol svg { flex: none; width: 18px; height: 18px }
+.np-vol input[type=range] { flex: 1; min-width: 0; width: 100%; height: 18px; cursor: pointer }

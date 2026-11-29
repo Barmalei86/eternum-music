@@ -162,7 +162,8 @@ const Player = {
     ui.tick(true); this.ev("seek");
   },
   seekFrac(f) { this.seek(f * this.dur) },
-  setVol(v) { this.vol = v; sv("et-vol", v); if (this.a) this.a.volume = v / 100; try { this.yt?.setVolume?.(v) } catch { } },
+  setVol(v) { this.vol = v; sv("et-vol", v); if (this.a) this.a.volume = v / 100; try { this.yt?.setVolume?.(v) } catch { }
+    for (const id of ["vol", "npvol"]) { const e = document.getElementById(id); if (e && +e.value !== v) e.value = v } },
   toggleShuf() { if (this.locked()) return; this.shuf = !this.shuf; sv("et-shuf", this.shuf); if (this.cur) { this.q = this.shuf ? this.shuffled(this.cur) : this.base.slice(); this.qi = Math.max(0, this.q.indexOf(this.cur)) } ui.player(); this.ev("queue") },
   cycleRep() { if (this.locked()) return; this.rep = (this.rep + 1) % 3; sv("et-rep", this.rep); ui.player() },
   enqueue(key, next) {

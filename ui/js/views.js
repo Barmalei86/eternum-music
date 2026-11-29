@@ -46,7 +46,7 @@ function personRow(p) {
   const st = friendState(p.id), lt = p.last_track && Date.now() - (p.last_track.at || 0) < 300000 && isOnline(p) ? p.last_track : null;
   const btn = st === "friend" ? `<button class="pbtn off" data-do="jam:${p.id}">${ic("users", 14)} Слушать вместе</button>` : st === "incoming" ? `<button class="pbtn" data-do="fok:${p.id}">Принять</button><button class="pbtn off" data-do="fno:${p.id}">Отклонить</button>`
     : st === "outgoing" ? `<button class="pbtn off" data-do="fcancel:${p.id}">Отменить запрос</button>` : `<button class="pbtn" data-do="fadd:${p.id}">${ic("plus", 14)} Добавить</button>`;
-  return `<div class="pp gl"><button data-do="user:${p.id}">${avatar(p)}</button><span class="t"><b>${isOnline(p) ? '<i class="on-dot"></i>' : ""}${esc(p.nick)}</b><small>${lt ? "слушает: " + esc(lt.title) + " — " + esc(lt.artist) : esc((p.bio || "").slice(0, 60))}</small></span><span class="btns">${btn}</span></div>`;
+  return `<div class="pp gl"><button data-do="user:${p.id}">${avatar(p)}</button><span class="t"><b title="${esc(p.nick)}">${isOnline(p) ? '<i class="on-dot"></i>' : ""}${esc(p.nick)}</b><small>${lt ? "слушает: " + esc(lt.title) + " — " + esc(lt.artist) : esc((p.bio || "").slice(0, 60))}</small></span><span class="btns">${btn}</span></div>`;
 }
 
 /* ---------- страницы ---------- */
@@ -91,6 +91,7 @@ const V = {
   settings: () => `<h1>Настройки</h1><h2 style="margin-top:0">Цвет приложения</h2>
     <div class="themes">${THEMES.map(t => `<button class="th gl ${S.theme === t[0] ? "on" : ""}" style="--c:${t[2]}" data-theme="${t[0]}"><i></i><b>${t[1]}</b></button>`).join("")}</div>
     <h2>Стекло</h2><div class="set gl"><span>Прозрачность интерфейса<br><small class="mut">Больше значение, больше стекла</small></span><input type="range" id="glass" min="0" max="100" value="${S.glass}"></div>
+    <h2>Перенос плейлистов</h2>${importHtml()}
     <h2>Приложение</h2>${[["autostart", "Запускать вместе с Windows"], ["tray", "Сворачивать в трей"]].map(x => `<div class="set gl"><span>${x[1]}</span><button class="sw ${ld("et-" + x[0], x[0] === "tray") ? "on" : ""}" data-tg="${x[0]}" role="switch" aria-label="${x[1]}"></button></div>`).join("")}
     <div class="set gl"><span>Eternum Music ${APP_VERSION}<br><small class="mut">${C.UPDATE_REPO ? "Обновления: " + esc(C.UPDATE_REPO) : "Репозиторий обновлений не указан в config.js"}</small></span><span style="display:flex;gap:8px"><button class="pbtn off" data-do="whatsnew">Что нового?</button><button class="pbtn" data-do="update">Обновить</button></span></div>
     <h2>Аккаунт</h2><div class="set gl"><span>${esc(nick())}<br><small class="mut">${esc(S.user.email)}</small></span><span style="display:flex;gap:8px"><button class="pbtn off" data-do="user:${myId()}">Профиль</button><button class="pbtn off" data-do="logout">Выйти</button></span></div>`
@@ -408,7 +409,7 @@ document.addEventListener("click", e => {
 document.addEventListener("contextmenu", e => { const rw = e.target.closest(".tr[data-k]"); if (rw) { e.preventDefault(); trackMenu(rw.dataset.k, e.clientX, e.clientY, rw.dataset.list) } });
 document.addEventListener("input", e => {
   const id = e.target.id;
-  if (id === "vol") Player.setVol(+e.target.value);
+  if (id === "vol" || id === "npvol") Player.setVol(+e.target.value);
   else if (id === "glass") { S.glass = +e.target.value; sv("et-glass", S.glass); applyGlass() }
   else if (id === "q") { S.sq = e.target.value; S.stab = "tracks"; go("search"); const i = $("#q2"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length) } }
   else if (id === "q2") { S.sq = e.target.value; debounce(runSearch, 1)(); clearTimeout(window._st); window._st = setTimeout(runSearch, 420) }

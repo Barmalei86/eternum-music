@@ -266,6 +266,7 @@ function npRender() {
        <button class="ib" data-more="${esc(t.k)}" aria-label="Ещё">${ic("dots", 20)}</button></div>
      <div class="np-prog" data-seek><i id="npp"></i></div><div class="np-times"><span id="npt0">0:00</span><span id="npt1">${fmtMs(Player.dur)}</span></div>
      <div class="np-ctl" id="npctl"></div>
+      <div class="np-vol">${ic("vol", 18)}<input type="range" id="npvol" min="0" max="100" value="${Player.vol}" aria-label="Громкость"></div>
    </div></section>
    <section class="np-right"><div class="np-ly" id="npl"><p class="np-note">Ищу текст…</p></div><div class="np-src"><span id="nps"></span><span id="npd"></span><span class="adj" title="Сдвиг текста относительно звука"> · сдвиг текста <button data-adj="-500" aria-label="Текст раньше">−</button><span id="adjv">${((NP.adj[t.k] || 0) / 1000).toFixed(1)} с</span><button data-adj="500" aria-label="Текст позже">+</button></span></div></section>
   </div>
