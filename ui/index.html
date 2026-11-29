@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eternum Music</title>
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Monoton&family=Tilt+Neon&family=Bowlby+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body data-theme="glass">
+<div class="app">
+  <header class="tb" data-tauri-drag-region>
+    <div class="tbl"><svg class="neon" viewBox="0 0 48 48"><path class="gl" d="M33 9H15v30h18M15 24h14"/><path class="mid" d="M33 9H15v30h18M15 24h14"/><path class="co" d="M33 9H15v30h18M15 24h14"/></svg><span>Eternum Music</span><span class="ver" id="ver">v1.0.0</span></div>
+    <div class="tbr">
+      <button class="tbb" id="whatsnew"><svg viewBox="0 0 24 24"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"/></svg>Что нового?</button>
+      <button class="tbb" id="upd"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.500-3.500M4 4v4h4M4 13a8 8 0 0 0 14.500 3.500M20 20v-4h-4"/></svg>Обновить</button>
+      <div class="wc"><button id="wmin" aria-label="Свернуть"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
+        <button id="wmax" aria-label="Развернуть"><svg viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7" rx="1"/></svg></button>
+        <button id="wcls" class="x" aria-label="Закрыть"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7m0-7l-7 7"/></svg></button></div>
+    </div>
+  </header>
+  <aside class="side">
+    <div class="logo" title="Eternum Music">
+      <svg class="lgs" viewBox="0 0 186 76" role="img" aria-label="Eternum Music">
+        <defs>
+          <linearGradient id="lgGta" x1="0" y1="0" x2="0.25" y2="1"><stop offset="0" stop-color="#fff27a"/><stop offset=".32" stop-color="#ffb23d"/><stop offset=".68" stop-color="#ff5b86"/><stop offset="1" stop-color="#d62fd6"/></linearGradient>
+          <linearGradient id="lgGtaB" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#00f0ff"/><stop offset=".5" stop-color="#7f7bff"/><stop offset="1" stop-color="#ff4fb0"/></linearGradient>
+        </defs>
+        <text class="lg-a" x="93" y="40" text-anchor="middle">Eternum</text>
+        <text class="lg-b" x="93" y="70" text-anchor="middle">MUSIC</text>
+      </svg>
+      <svg class="neon lgm" viewBox="0 0 48 48"><path class="gl" d="M33 9H15v30h18M15 24h14"/><path class="mid" d="M33 9H15v30h18M15 24h14"/><path class="co" d="M33 9H15v30h18M15 24h14"/></svg>
+    </div>
+    <nav class="nav" id="nav"></nav>
+  </aside>
+  <section class="main">
+    <div class="top">
+      <button class="ib" id="back" aria-label="Назад" style="visibility:hidden"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="r">
+        <button class="ib" id="bell" aria-label="Уведомления"><svg viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 1 1 12 0v6l1.500 2h-15zM10 21h4"/></svg><i class="bd" id="bellbd" hidden></i></button>
+        <button class="ib" id="gear" aria-label="Настройки"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.200l2-1.500-2-3.400-2.300 1a7 7 0 0 0-2-1.200L14.200 3h-4l-.4 2.700a7 7 0 0 0-2 1.200l-2.300-1-2 3.400 2 1.500a7 7 0 0 0 0 2.400l-2 1.500 2 3.400 2.300-1a7 7 0 0 0 2 1.200l.4 2.700h4l.4-2.700a7 7 0 0 0 2-1.200l2.300 1 2-3.400-2-1.500c.1-.4.100-.8.100-1.200z"/></svg></button>
+        <button class="ib" id="av" aria-label="Профиль"></button>
+      </div>
+    </div>
+    <div class="view" id="view"></div>
+  </section>
+  <div class="bar gl blur" id="bar"></div>
+  <aside class="pop gl blur" id="bellp" hidden></aside>
+  <aside class="pop jp gl blur" id="jam" hidden></aside>
+  <section id="np" hidden></section>
+  <div id="ytw"><div id="ytp"></div></div>
+  <div class="auth" id="auth" hidden></div>
+</div>
+
+<script src="config.js"></script>
+<script src="version.js"></script>
+<script src="changelog.js"></script>
+<script src="js/core.js"></script>
+<script src="js/catalog.js"></script>
+<script src="js/lyrics.js"></script>
+<script src="js/resolver.js"></script>
+<script src="js/cloud.js"></script>
+<script src="js/player.js"></script>
+<script src="js/jam.js"></script>
+<script src="js/updater.js"></script>
+<script src="js/import.js"></script>
+<script src="js/views.js"></script>
+<script src="js/logo.js"></script>
+</body>
+</html>
