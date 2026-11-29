@@ -25,7 +25,7 @@ const Discord = {
       state: this.cut(P.playing ? t.artist || "Неизвестный исполнитель" : "На паузе · " + (t.artist || "")),
       assets: {}, instance: false
     };
-    if (cover) { a.assets.large_image = cover; a.assets.large_text = this.cut(t.artist ? `${t.artist} — ${t.title}` : t.title) }
+    if (cover) a.assets.large_image = cover;   // large_text не задаём: у статуса «Слушает» Discord выводит его третьей строкой, и исполнитель дублировался
     if (logo && cover !== logo) { a.assets.small_image = logo; a.assets.small_text = "Eternum Music" }
     if (P.playing) {   // полоска прогресса, как у Spotify
       const pos = P.pos, dur = P.dur, now = Date.now(), st = Math.round(now - pos);

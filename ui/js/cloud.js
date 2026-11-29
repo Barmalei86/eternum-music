@@ -22,12 +22,12 @@ const rpc = (fn, args) => sb("POST", "rpc/" + fn, { body: args || {} });
 const inList = ids => "(" + ids.map(encodeURIComponent).join(",") + ")";
 
 /* ---------- Состояние пользователя ---------- */
-const ME = { profile: null, likes: new Map(), follows: new Map(), pls: [], friends: [], incoming: [], outgoing: [], hist: [], prof: new Map(), ready: false };
+const ME = { profile: null, likes: new Map(), follows: new Map(), pls: [], friends: [], incoming: [], outgoing: [], hist: [], counts: new Map(), prof: new Map(), ready: false };
 const myId = () => Sess?.user.id;
 const PCOLS = "id,nick,avatar,bio,last_track,last_seen";
 
 function resetMe() {
-  Object.assign(ME, { profile: null, likes: new Map(), follows: new Map(), pls: [], friends: [], incoming: [], outgoing: [], hist: [], prof: new Map(), ready: false });
+  Object.assign(ME, { profile: null, likes: new Map(), follows: new Map(), pls: [], friends: [], incoming: [], outgoing: [], hist: [], counts: new Map(), prof: new Map(), ready: false });
 }
 
 function loadLocal() {
@@ -37,6 +37,7 @@ function loadLocal() {
   ME.profile = ld(uk("et-profile"), null);
   ME.pls = ld(uk("et-pls"), []).map(plFromRow);
   ME.friends = ld(uk("et-friends"), []);
+  ME.counts = countPlays(ME.hist);
   ME.ready = true;
 }
 const saveLikesLocal = () => sv(uk("et-likes"), [...ME.likes.values()]);
@@ -52,13 +53,15 @@ async function loadMe() {
     sb("GET", `likes?user_id=eq.${id}&select=track&order=created_at.desc&limit=3000`),
     sb("GET", `follows?user_id=eq.${id}&select=artist_key,artist&order=created_at.desc`),
     sb("GET", `playlists?owner=eq.${id}&select=id,name,description,cover,is_public,tracks,updated_at&order=updated_at.desc`),
-    sb("GET", `history?user_id=eq.${id}&select=track,played_at&order=played_at.desc&limit=300`)
+    sb("GET", `history?user_id=eq.${id}&select=track,played_at&order=played_at.desc&limit=1000`)
   ]);
   if (likes.status === "fulfilled") { ME.likes = new Map(likes.value.map(r => [r.track.k, r.track])); saveLikesLocal() }
   if (follows.status === "fulfilled") { ME.follows = new Map(follows.value.map(r => [r.artist_key, { key: r.artist_key, ...r.artist }])); saveFollowsLocal() }
   if (pls.status === "fulfilled") { ME.pls = pls.value.map(plFromRow); sv(uk("et-pls"), pls.value) }
   if (hist.status === "fulfilled" && hist.value.length) {
     ME.hist = hist.value.map(r => ({ k: r.track.k, t: r.track, at: Date.parse(r.played_at) })); sv(uk("et-hist"), ME.hist.slice(0, 300));
+    ME.counts = countPlays(ME.hist);
+    publishTop();
   }
   await loadFriends();
 }
@@ -179,16 +182,28 @@ async function plsOf(userId) { // открытые плейлисты польз
 /* ---------- История прослушивания и «сейчас слушает» ---------- */
 function pushHistory(t) {
   const e = { k: t.k, t: slim(t), at: Date.now() };
-  ME.hist.unshift(e); ME.hist.length = Math.min(ME.hist.length, 500); sv(uk("et-hist"), ME.hist.slice(0, 300));
+  ME.hist.unshift(e); countPlay(ME.counts, e); ME.hist.length = Math.min(ME.hist.length, 500); sv(uk("et-hist"), ME.hist.slice(0, 300));
   if (!Sess) return;
   sb("POST", "history", { body: { user_id: myId(), track: e.t }, prefer: "return=minimal" }).catch(() => { });
 }
+/* Самый любимый трек: тот, что чаще всего включали (по последней 1000 прослушиваний). При равенстве побеждает более свежий */
+function countPlay(map, e) { const c = map.get(e.k); if (c) c.n++; else map.set(e.k, { n: 1, t: e.t }); return map }
+const countPlays = hist => hist.reduce(countPlay, new Map());
+function favTrack() {
+  let best = null; for (const c of ME.counts.values()) if (!best || c.n > best.n) best = c;
+  return best ? { ...best.t, n: best.n } : null;
+}
+function publishTop() {
+  const top = favTrack(); if (!Sess || !ME.profile || !top) return;
+  const lt = ME.profile.last_track = { ...(ME.profile.last_track || {}), top };
+  sb("PATCH", `profiles?id=eq.${myId()}`, { body: { last_track: lt }, prefer: "return=minimal" }).catch(() => { });
+}
 function touchPresence(t) {
   if (!Sess || !ME.profile) return;
-  const body = { last_seen: new Date().toISOString() }; if (t) body.last_track = { ...slim(t), at: Date.now() };
+  const body = { last_seen: new Date().toISOString() }; if (t) body.last_track = ME.profile.last_track = { ...slim(t), at: Date.now(), top: favTrack() || undefined };
   sb("PATCH", `profiles?id=eq.${myId()}`, { body, prefer: "return=minimal" }).catch(() => { });
 }
-setInterval(() => { if (Sess && ME.profile) touchPresence(Player?.cur ? Tk.get(Player.cur) : null) }, 60000);
+setInterval(() => { if (Sess && ME.profile) touchPresence(Listen.playing() ? Player.t : null) }, 60000);
 const isOnline = p => p?.last_seen && Date.now() - Date.parse(p.last_seen) < 150000;
 
 /* ---------- Вход и регистрация ---------- */

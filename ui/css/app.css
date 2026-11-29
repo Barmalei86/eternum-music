@@ -483,3 +483,50 @@ h3.gt { font-size: 17px; margin: 16px 0 10px }
 .roulast { display: flex; align-items: center; gap: 6px; min-height: 40px }
 .rl { padding: 0; border-radius: 9px; box-shadow: 0 0 0 2px rgb(var(--rc)) } .rl .cv { width: 36px; height: 36px; border-radius: 9px; display: block } .rl:hover { transform: translateY(-2px) }
 .rspin { min-width: 160px; background: linear-gradient(90deg, #ffb23d, #ff5b86); color: #fff; font-weight: 700 }
+
+/* ---------- Главная: что слушают друзья ---------- */
+.fngrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 10px }
+.fn { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 8px; align-items: center; padding: 12px; border-radius: 18px; cursor: pointer; transition: background-color .18s }
+.fn:hover { background-color: rgb(255 255 255 / .06) } .fn.live { border-color: rgb(61 220 132 / .45) }
+.fnwho { display: flex; align-items: center; gap: 8px; min-width: 0; text-align: left }
+.fnwho .cv { width: 26px; height: 26px; font-size: 12px } .fnwho b { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.fnwho:hover b { text-decoration: underline }
+.fnst { display: flex; align-items: center; gap: 6px; color: var(--mut); font-size: 12px; white-space: nowrap } .fn.live .fnst { color: #3ddc84 }
+.fntr { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; min-width: 0; text-align: left }
+.fntr .cv { width: 58px; height: 58px; border-radius: 12px; font-size: 22px } .fntr .t { flex: 1; min-width: 0 }
+.fntr b, .fntr small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis } .fntr small { color: var(--mut); font-size: 13px }
+.fnpl { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex: none; background: rgb(var(--acc)); opacity: 0; transition: opacity .18s }
+.fn:hover .fnpl, .fntr:focus-visible .fnpl { opacity: 1 }
+.eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px }
+.eq i { width: 3px; height: 100%; border-radius: 2px; background: currentColor; transform-origin: bottom; animation: eq .9s ease-in-out infinite alternate }
+.eq i:nth-child(2) { animation-delay: -.5s } .eq i:nth-child(3) { animation-delay: -.25s }
+@keyframes eq { from { transform: scaleY(.25) } }
+
+/* ---------- Профиль: бейдж места в рейтинге ---------- */
+#rank { margin: 2px 0 6px; min-height: 28px }
+.rank { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 12px; border-radius: 14px; font-size: 13px; white-space: nowrap; border: 1px solid var(--line); background: rgb(255 255 255 / .07); color: var(--mut) }
+.rank b { font-size: 14px } .rank:hover { filter: brightness(1.12) }
+.rank.rx b { color: var(--txt) }
+.rank.r50 { color: #dbe6ff; border-color: rgb(120 160 230 / .5); background: rgb(90 130 210 / .22) }
+.rank.r25 { color: #d5fbff; border-color: rgb(60 210 225 / .65); background: linear-gradient(135deg, rgb(30 150 190 / .55), rgb(40 90 170 / .45)) }
+.rank.r10 { color: #2b1204; border-color: #f0b385; background: linear-gradient(135deg, #f2b98c, #c4743f 55%, #e8a574); box-shadow: 0 0 14px rgb(215 135 75 / .45) }
+.rank.r3 { color: #141a26; border-color: #fff; background: linear-gradient(135deg, #fff, #aab6ca 55%, #e6edf8); box-shadow: 0 0 16px rgb(200 215 245 / .5) }
+.rank.r2 { color: #fff; border-color: rgb(200 150 255 / .8); background: linear-gradient(135deg, #7b3ff2, #c23fb6); box-shadow: 0 0 14px rgb(160 80 240 / .45) }
+.rank.r1 { height: 32px; padding: 0 16px; border-radius: 16px; font-size: 14px; color: #3a2200; border-color: #fff3b0; background: linear-gradient(135deg, #fff2a8, #ffc22e 45%, #ff9f1a 70%, #ffe27a); animation: rankglow 2.4s ease-in-out infinite }
+.rank.r1 b { font-size: 16px }
+.rank.r1::after, .rank.r3::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; background: linear-gradient(100deg, transparent, rgb(255 255 255 / .85), transparent); transform: translateX(-120%); animation: rankshine 3s ease-in-out infinite; pointer-events: none }
+@keyframes rankglow { 0%, 100% { box-shadow: 0 0 12px rgb(255 190 40 / .5) } 50% { box-shadow: 0 0 26px rgb(255 200 60 / .95) } }
+@keyframes rankshine { 55%, 100% { transform: translateX(360%) } }
+#prof .pinfo .tx { align-self: flex-start; padding-top: 62px }   /* ник и бейдж под баннером, а не поверх него */
+
+/* ---------- Профиль: баннер показывается в тех же пропорциях, в каких его кадрируют ---------- */
+#prof { max-width: 960px; margin: 0 auto }
+#prof .banner { height: auto; aspect-ratio: 1000 / 340 }
+.last { text-align: left }
+/* окно кадрирования */
+.mdl.crop { z-index: 70 } .mdl.crop .mbox { width: min(520px, 94vw); max-height: 96vh; background-color: rgb(16 16 28 / .97) }
+.crbox { position: relative; width: 100%; margin: 0 auto 10px; overflow: hidden; border-radius: 14px; background: #000; cursor: grab; touch-action: none; user-select: none }
+.crbox:active { cursor: grabbing }
+.crbox img { position: absolute; left: 0; top: 0; max-width: none; pointer-events: none }
+.crbox.round::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 999px rgb(0 0 0 / .6), inset 0 0 0 2px rgb(255 255 255 / .8); pointer-events: none }
+.crz { width: 100%; margin-top: 12px }

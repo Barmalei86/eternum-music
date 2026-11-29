@@ -64,6 +64,8 @@ const I = {
   lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
   refresh: '<path d="M20 11a8 8 0 0 0-14.500-3.500M4 4v4h4M4 13a8 8 0 0 0 14.500 3.500M20 20v-4h-4"/>',
   sparkle: '<path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800zM18.500 16l.8 2.200 2.200.8-2.200.8-.8 2.200-.8-2.200-2.200-.8 2.200-.8z"/>',
+  trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 13v4M8 20h8M9.5 17h5v3h-5z"/>',
+  star: '<path d="M12 3.500l2.600 5.300 5.900.9-4.2 4.100 1 5.800-5.300-2.800-5.300 2.8 1-5.8-4.2-4.1 5.900-.9z"/>',
   crown: '<path d="M4 18l-1-11 5 4 4-7 4 7 5-4-1 11zM4 21h16"/>', down: '<path d="M6 9l6 6 6-6"/>', link: '<path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700L12 6.300M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700L12 17.700"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'
 };
@@ -111,6 +113,57 @@ function menu(items, x, y) {
 const closeMenu = () => { $("#ctx")?.remove() };
 document.addEventListener("mousedown", e => { if (!e.target.closest("#ctx")) closeMenu() }, true);
 document.addEventListener("keydown", e => { if (e.key === "Escape") { closeMenu(); closeModal() } });
+
+/* Аватарка и баннер, как в Discord: выбираешь файл, двигаешь и приближаешь картинку в рамке, сохраняется то, что в рамке.
+   Своё окно поверх «Редактировать профиль» (modal() закрыл бы его) */
+function cropImage(w, h, q, { title, round } = {}) {
+  return new Promise((res, rej) => {
+    const f = document.createElement("input"); f.type = "file"; f.accept = "image/*";
+    f.onchange = () => {
+      const file = f.files[0]; if (!file) return res(null);
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("Не удалось открыть картинку")) };
+      img.onload = () => {
+        const m = document.createElement("div"); m.className = "mdl crop";
+        m.innerHTML = `<div class="mbox gl blur" role="dialog"><h3>${esc(title || "Положение картинки")}</h3>
+          <div class="crbox${round ? " round" : ""}" tabindex="0" style="aspect-ratio:${w}/${h};max-width:${round ? 300 : 472}px"></div>
+          <p class="mut">Перетаскивай картинку мышью или стрелками. Колесо меняет масштаб.</p>
+          <input type="range" class="crz" min="100" max="400" value="100" aria-label="Масштаб">
+          <div class="mact"><button type="button" class="pbtn off" data-c="0">Отмена</button><button type="button" class="pbtn" data-c="1">Применить</button></div></div>`;
+        document.body.append(m);
+        const box = $(".crbox", m), zr = $(".crz", m); box.append(img); img.draggable = false;
+        const W = box.clientWidth, H = box.clientHeight, base = Math.max(W / img.naturalWidth, H / img.naturalHeight);
+        let z = 1, x = (W - img.naturalWidth * base) / 2, y = (H - img.naturalHeight * base) / 2, drag = null;
+        const draw = () => {
+          const iw = img.naturalWidth * base * z, ih = img.naturalHeight * base * z;
+          x = Math.min(0, Math.max(W - iw, x)); y = Math.min(0, Math.max(H - ih, y));   // пустых краёв не бывает
+          img.style.width = iw + "px"; img.style.height = ih + "px"; img.style.transform = `translate(${x}px,${y}px)`;
+        };
+        const zoom = nz => { nz = Math.max(1, Math.min(4, nz)); const k = nz / z; x = W / 2 - (W / 2 - x) * k; y = H / 2 - (H / 2 - y) * k; z = nz; zr.value = z * 100; draw(); if (typeof rngFill === "function") rngFill(zr) };
+        const done = v => { removeEventListener("keydown", key, true); m.remove(); URL.revokeObjectURL(url); res(v) };
+        const key = e => {
+          const step = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] }[e.key];
+          if (e.key === "Escape") { e.stopImmediatePropagation(); e.preventDefault(); done(null) }
+          else if (step && e.target === box) { e.preventDefault(); x += step[0]; y += step[1]; draw() }
+        };
+        addEventListener("keydown", key, true);
+        box.onpointerdown = e => { e.preventDefault(); box.focus(); box.setPointerCapture(e.pointerId); drag = [e.clientX - x, e.clientY - y] };
+        box.onpointermove = e => { if (drag) { x = e.clientX - drag[0]; y = e.clientY - drag[1]; draw() } };
+        box.onpointerup = box.onpointercancel = () => { drag = null };
+        box.addEventListener("wheel", e => { e.preventDefault(); zoom(z * (e.deltaY < 0 ? 1.08 : 1 / 1.08)) }, { passive: false });
+        zr.oninput = () => zoom(+zr.value / 100);
+        $('[data-c="0"]', m).onclick = () => done(null);
+        $('[data-c="1"]', m).onclick = () => {
+          const c = document.createElement("canvas"); c.width = w; c.height = h; const s = base * z;
+          c.getContext("2d").drawImage(img, -x / s, -y / s, W / s, H / s, 0, 0, w, h); done(c.toDataURL("image/jpeg", q));
+        };
+        draw();
+      };
+      img.src = url;
+    };
+    f.click();
+  });
+}
 
 /* Картинка из файла -> сжатый JPEG data-URL (аватар, баннер, обложка плейлиста) */
 function pickImage(w, h, q = 0.82) {

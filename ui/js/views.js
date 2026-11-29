@@ -93,6 +93,7 @@ const GREET = (() => {
 const V = {
   home: () => `<h1>Привет, <i class="hn" id="hnick">${esc(nick())}</i><span>${esc(GREET)}</span></h1>
     <label class="search gl">${ic("search")}<input id="q" placeholder="Поиск треков, исполнителей..." autocomplete="off"><kbd>Ctrl + K</kbd></label>
+    <div id="frnow"></div>
     <h2>Рекомендации<small>Миксы дня: подбираются по тому, что ты слушаешь</small></h2><div class="grid" id="mixes">${skel(4)}</div>
     <h2>Популярное сейчас<a id="popall" data-pl="cat:dz:0">Смотреть всё</a></h2><div id="pop"></div>
     <h2>Подборки<small>Самое популярное, полные треки</small></h2><div id="cats"><div class="grid">${skel(6)}</div></div>
@@ -125,7 +126,7 @@ const V = {
     <div class="themes">${THEMES.map(t => `<button class="th gl ${S.theme === t[0] ? "on" : ""}" style="--c:${t[2]}" data-theme="${t[0]}"><i></i><b>${t[1]}</b></button>`).join("")}</div>
     <h2>Стекло</h2><div class="set gl"><span>Прозрачность интерфейса<br><small class="mut">Больше значение, больше стекла</small></span><input type="range" id="glass" min="0" max="100" value="${S.glass}"></div>
     <h2>Перенос плейлистов</h2>${importHtml()}
-    <h2>Приложение</h2>${[["autostart", "Запускать вместе с Windows"], ["tray", "Сворачивать в трей", true], ["discord", "Показывать в Discord, что я слушаю" + "<br><small class=\"mut\">Статус «Слушает Eternum Music», как у Spotify. Discord должен быть запущен</small>", true]].map(x => `<div class="set gl"><span>${x[1]}</span><button class="sw ${ld("et-" + x[0], !!x[2]) ? "on" : ""}" data-tg="${x[0]}" role="switch" aria-label="${x[1].replace(/<.*$/, "")}"></button></div>`).join("")}
+    <h2>Приложение</h2>${[["autostart", "Запускать вместе с Windows"], ["tray", "Сворачивать в трей", true], ["discord", "Показывать в Discord, что я слушаю", true]].map(x => `<div class="set gl"><span>${x[1]}</span><button class="sw ${ld("et-" + x[0], !!x[2]) ? "on" : ""}" data-tg="${x[0]}" role="switch" aria-label="${x[1].replace(/<.*$/, "")}"></button></div>`).join("")}
     <div class="set gl"><span>Eternum Music ${APP_VERSION}<br><small class="mut">${C.UPDATE_REPO ? "Обновления: " + esc(C.UPDATE_REPO) : "Репозиторий обновлений не указан в config.js"}</small></span><span style="display:flex;gap:8px"><button class="pbtn off" data-do="whatsnew">Что нового?</button><button class="pbtn" data-do="update">Обновить</button></span></div>
     <h2>Аккаунт</h2><div class="set gl"><span>${esc(nick())}<br><small class="mut">${esc(S.user.email)}</small></span><span style="display:flex;gap:8px"><button class="pbtn off" data-do="user:${myId()}">Профиль</button><button class="pbtn off" data-do="logout">Выйти</button></span></div>`
 };
@@ -148,9 +149,32 @@ const A = {
   artist: tk => artFill(tk),
   settings: () => { }
 };
+/* «Что слушают друзья?»: последний трек каждого друга. Сначала те, кто слушает прямо сейчас, потом по давности */
+const FN_N = 6;
+let fnAll = false;
+const fnLive = f => isOnline(f) && Date.now() - (f.last_track.at || 0) < 150000;
+function fnCard(f) {
+  const t = f.last_track, live = fnLive(f);
+  reg({ ...t, at: undefined });
+  return `<div class="fn gl${live ? " live" : ""}" data-play-one="${esc(t.k)}" title="Включить этот трек">
+    <button class="fnwho" data-do="user:${esc(f.id)}" title="Открыть профиль">${avatar(f)}<b>${esc(f.nick)}</b></button>
+    <small class="fnst">${live ? '<span class="eq"><i></i><i></i><i></i></span>Слушает сейчас' : t.at ? ago(t.at) : "недавно"}</small>
+    <button class="fntr">${cv(t.cover, t.title)}<span class="t"><b>${esc(t.title)}</b><small>${esc(t.artist || "Неизвестный исполнитель")}</small></span><span class="fnpl">${ic("play", 16)}</span></button></div>`;
+}
+function friendsNowFill() {
+  const el = $("#frnow"); if (!el) return;
+  const list = ME.friends.filter(f => f.last_track?.k && f.last_track.title)
+    .sort((a, b) => fnLive(b) - fnLive(a) || (b.last_track.at || 0) - (a.last_track.at || 0));
+  const shown = fnAll ? list : list.slice(0, FN_N);
+  const html = !ME.friends.length ? "" : `<h2>Что слушают друзья?<small>Последний трек каждого</small></h2>` + (list.length
+    ? `<div class="fngrid">${shown.map(fnCard).join("")}</div>${list.length > FN_N ? `<button class="pbtn off gmore" data-do="fnmore">${fnAll ? "Свернуть" : "Показать всех: " + list.length}</button>` : ""}`
+    : '<p class="mut">Друзья пока ничего не слушали</p>');
+  if (el._html !== html) { el._html = html; el.innerHTML = html }   // без лишних перерисовок: обложки не мигают
+}
 function fillHome() {
   recFill();
   if (S.route !== "home") return;
+  friendsNowFill();
   const mx = $("#mixes"), pop = $("#pop"), cats = $("#cats"), tr = $("#trpl"); if (!mx) return;
   mx.innerHTML = Mix.ids.length ? Mix.ids.map(id => pcard(PL.get(id))).join("") : Mix.busy || !ME.ready ? skel(4) : '<p class="mut">Включи пару треков, и здесь появятся миксы дня</p>';
   const pid = ["cat:sp:37i9dQZF1DXcBWIGoYBM5M", "cat:dz:0", "cat:week"].find(id => PL.get(id)?.tr?.length) || "cat:week", wk = PL.get(pid), pa = $("#popall"); if (pa) pa.dataset.pl = pid;
@@ -214,6 +238,27 @@ async function lbFill() {
   } catch (e) { if (S.tk === tk) el.innerHTML = `<p class="mut">Таблица не загрузилась. Если ты не выполнял supabase/listen_123.sql в Supabase, сделай это один раз. (${esc(e.message)})</p>` }
 }
 
+/* ---------- Место в рейтинге: бейдж в профиле ---------- */
+/* Чем ближе к первому месту, тем наряднее: [до какого места, класс, значок] */
+const RANKS = [[1, "r1", "crown"], [2, "r2", "trophy"], [3, "r3", "trophy"], [10, "r10", "star"], [25, "r25", "star"], [50, "r50", "music"], [Infinity, "rx", ""]];
+/* Место = сколько людей слушали больше, плюс один. Считаем порциями: Supabase отдаёт не больше 1000 строк за раз */
+async function rankOf(uid, ms) {
+  let n = 0;
+  for (let off = 0; off < 20000; off += 1000) {
+    const r = await sb("GET", `profiles?listen_ms=gt.${Math.round(ms)}&id=neq.${uid}&select=id&order=id&limit=1000&offset=${off}`) || [];
+    n += r.length; if (r.length < 1000) break;
+  }
+  return n + 1;
+}
+function rankBadge(place) {
+  const [, cls, icon] = RANKS.find(r => place <= r[0]);
+  return `<button class="rank ${cls}" data-do="toplb" title="Место среди всех пользователей по времени прослушивания. Открыть таблицу лидеров">${icon ? ic(icon, 15) : ""}<b>#${place}</b></button>`;
+}
+async function rankFill(tk, uid, ms) {
+  try { const place = await rankOf(uid, ms), el = $("#rank"); if (el && S.tk === tk) el.innerHTML = rankBadge(place) }
+  catch (e) { console.warn("Рейтинг:", e) }   // нет колонки listen_ms или сети: профиль показываем без бейджа
+}
+
 function friendsFill() {
   const el = $("#flist"); if (!el) return;
   const sec = (t, a) => a.length ? `<h2>${t}</h2><div class="ppl">${a.map(personRow).join("")}</div>` : "";
@@ -227,6 +272,7 @@ const fSearch = debounce(async () => {
 }, 350);
 
 /* профиль */
+const times = n => n + (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? " раза" : " раз");
 async function profFill(tk) {
   const uid = S.param || myId(), own = uid === myId(), el = $("#prof"); if (!el) return;
   try {
@@ -241,20 +287,20 @@ async function profFill(tk) {
         sb("GET", `likes?user_id=eq.${uid}&select=track&order=created_at.desc&limit=200`).then(r => r.map(x => x.track)), plsOf(uid)]);
     }
     if (S.tk !== tk) return;
-    lk.forEach(reg); const lkKeys = lk.map(t => t.k), lastT = own ? ME.hist[0]?.t && { ...ME.hist[0].t, at: ME.hist[0].at } : p.last_track, st = own ? "me" : friendState(uid);
+    const fav = own ? favTrack() : p.last_track?.top, lastT = own ? ME.hist[0]?.t && { ...ME.hist[0].t, at: ME.hist[0].at } : (p.last_track?.k ? p.last_track : null), st = own ? "me" : friendState(uid);
     const live = lastT && Date.now() - (lastT.at || 0) < 300000 && (own ? Player.playing : isOnline(p));
     const btns = own ? `<button class="pbtn" data-do="editprof">${ic("edit", 16)} Редактировать</button>` : st === "friend" ? `<button class="pbtn" data-do="jam:${uid}">${ic("users", 16)} Слушать вместе</button><button class="pbtn off" data-do="fdel:${uid}">Удалить из друзей</button>`
       : st === "incoming" ? `<button class="pbtn" data-do="fok:${uid}">Принять заявку</button>` : st === "outgoing" ? `<button class="pbtn off" data-do="fcancel:${uid}">Запрос отправлен</button>` : `<button class="pbtn" data-do="fadd:${uid}">${ic("plus", 16)} Добавить в друзья</button>`;
     const sec = (t, b) => b ? `<h2>${t}</h2>${b}` : "";
     el.innerHTML = `<div class="banner">${okImg(p.banner) ? `<img src="${esc(p.banner)}" alt="">` : ""}</div>
-      <div class="pinfo">${avatar(p)}<div class="tx"><h1>${esc(p.nick)}</h1><div class="bio">${esc(p.bio || (own ? "Расскажи о себе: нажми «Редактировать»" : ""))}</div></div><div class="r">${btns}</div></div>
+      <div class="pinfo">${avatar(p)}<div class="tx"><h1>${esc(p.nick)}</h1><div id="rank"></div><div class="bio">${esc(p.bio || (own ? "Расскажи о себе: нажми «Редактировать»" : ""))}</div></div><div class="r">${btns}</div></div>
       <div class="stats"><div class="stat gl" title="Сколько времени музыка играла в приложении"><b id="lstat" data-own="${own ? 1 : 0}">${fmtListen(own ? Listen.show() : Number(p.listen_ms) || 0)}</b><small>прослушано</small></div><div class="stat gl"><b>${fr.length}</b><small>друзей</small></div><div class="stat gl"><b>${fo.length}</b><small>подписок</small></div><div class="stat gl"><b>${lk.length}</b><small>любимых треков</small></div><div class="stat gl"><b>${pls.length}</b><small>открытых плейлистов</small></div></div>
       ${lastT && Tk.set(lastT.k, Tk.get(lastT.k) || lastT) ? sec(live ? "Слушает сейчас" : "Последнее прослушанное", `<button class="last gl" data-play-one="${esc(lastT.k)}">${cv(lastT.cover, lastT.title)}<span class="t"><b>${esc(lastT.title)}</b><small>${esc(lastT.artist)}${lastT.at ? " · " + ago(lastT.at) : ""}</small></span></button>`) : ""}
+      ${fav?.k && reg({ ...fav, n: undefined }) ? sec("Самый любимый трек", `<button class="last gl" data-play-one="${esc(fav.k)}">${cv(fav.cover, fav.title)}<span class="t"><b>${esc(fav.title)}</b><small>${esc(fav.artist)} · ${times(Number(fav.n) || 1)}</small></span></button>`) : ""}
       ${sec("Друзья", fr.length ? `<div class="avs">${fr.map(f => `<button data-do="user:${f.id}">${avatar(f)}<small>${esc(f.nick)}</small></button>`).join("")}</div>` : (own ? '<p class="mut">Пока нет друзей</p>' : ""))}
       ${sec("Подписки на артистов", fo.length ? `<div class="avs">${fo.slice(0, 30).map(a => `<button data-do="artist:${esc(aidOf(a.key))}">${cv(a.img, a.name, "av")}<small>${esc(a.name)}</small></button>`).join("")}</div>` : (own ? '<p class="mut">Нажми на имя артиста у любого трека и подпишись</p>' : ""))}
-      ${sec("Любимые треки", lkKeys.length ? listHtml("plk:" + uid, lkKeys.slice(0, 10)) + (lkKeys.length > 10 ? `<p style="margin-top:8px"><a class="chip" data-do="${own ? "lib:likes" : "pllikes:" + uid}">Все ${lkKeys.length}</a></p>` : "") : (own ? '<p class="mut">Тут будут твои любимые треки</p>' : ""))}
       ${sec("Открытые плейлисты", pls.length ? `<div class="grid">${pls.map(pcard).join("")}</div>` : (own ? '<p class="mut">Сделай плейлист открытым, и друзья увидят его здесь</p>' : ""))}`;
-    if (!own) { Lists["pllikes:" + uid] = lkKeys; PL.set("pllikes:" + uid, { id: "pllikes:" + uid, kind: "likes", name: "Любимые треки · " + p.nick, tr: lkKeys, loaded: true }) }
+    rankFill(tk, uid, own ? Listen.show() : Number(p.listen_ms) || 0);
   } catch (e) { if (S.tk === tk) el.innerHTML = `<p class="mut" style="margin-top:30px">Не удалось загрузить профиль: ${esc(e.message)}</p>` }
 }
 
@@ -415,7 +461,7 @@ function editProfileModal() {
     <label>Баннер</label><div class="edimg bn"><span id="ebn">${cv(p.banner, "banner")}</span><button class="pbtn off" data-x="bn">${ic("img", 16)} Выбрать</button><button class="pbtn off" data-x="nobn">Убрать</button></div>
     <label>Ник</label><input type="text" id="enk" maxlength="24" value="${esc(p.nick)}"><label>Описание</label><textarea id="ebio" maxlength="300" placeholder="Пара слов о себе. Увидят все">${esc(p.bio || "")}</textarea>
     <div class="mact"><button class="pbtn off" data-x="0">Отмена</button><button class="pbtn" data-x="1">Сохранить</button></div>`);
-  const pick = async (k, w, h, el, seed, cls) => { try { const u = await pickImage(w, h, k === "avatar" ? .85 : .78); if (u) { pend[k] = u; $(el, m).innerHTML = cv(u, seed, cls) } } catch (e) { toast(e.message) } };
+  const pick = async (k, w, h, el, seed, cls) => { try { const av = k === "avatar", u = await cropImage(w, h, av ? .85 : .8, { title: av ? "Положение аватарки" : "Положение баннера", round: av }); if (u) { pend[k] = u; $(el, m).innerHTML = cv(u, seed, cls) } } catch (e) { toast(e.message) } };
   $('[data-x="av"]', m).onclick = () => pick("avatar", 256, 256, "#eav", p.nick, "av"); $('[data-x="bn"]', m).onclick = () => pick("banner", 1000, 340, "#ebn", "banner", "");
   $('[data-x="noav"]', m).onclick = () => { pend.avatar = null; $("#eav", m).innerHTML = cv(null, p.nick, "av") }; $('[data-x="nobn"]', m).onclick = () => { pend.banner = null; $("#ebn", m).innerHTML = cv(null, "banner") };
   $('[data-x="0"]', m).onclick = closeModal;
@@ -439,6 +485,7 @@ function pickerModal() {
 
 /* ---------- действия по data-do ---------- */
 const DO = {
+  fnmore: () => { fnAll = !fnAll; friendsNowFill() }, toplb: () => { S.ftab = "top"; S.lbs = "all"; go("friends") },
   ftab: t => { S.ftab = t; go("friends") }, lbs: s => { S.lbs = s; go("friends") },
   gmore: g => { GOPEN.has(g) ? GOPEN.delete(g) : GOPEN.add(g); S.route === "home" ? fillHome() : go(S.route, S.param) }, artist: id => go("artist", id), aname: async (n, el) => { try { const id = await findArtist(n); if (id) go("artist", id); else { S.sq = n; S.stab = "artists"; go("search") } } catch { S.sq = n; S.stab = "artists"; go("search") } }, asearch: n => { S.sq = n; S.stab = "artists"; go("search"); }, pl: id => go("playlist", id), user: id => go("profile", id === myId() ? null : id),
   stab: t => { S.stab = t; render() }, lib: t => { S.lib = t; if (S.route !== "library") go("library"); else render() },
@@ -464,7 +511,7 @@ const DO = {
   jacc: id => { $("#bellp").hidden = true; Jam.accept(id) }, jno: id => Jam.decline(id),
   editprof: () => editProfileModal(), whatsnew: () => whatsNew(), update: () => Upd.press(), logout: () => logout()
 };
-const refreshSocial = () => { ui.bell(); chrome(); if (S.route === "friends") { friendsFill(); fSearch() } else if (S.route === "profile") A.profile(S.tk) };
+const refreshSocial = () => { ui.bell(); chrome(); if (S.route === "home") friendsNowFill(); if (S.route === "friends") { friendsFill(); fSearch() } else if (S.route === "profile") A.profile(S.tk) };
 
 /* ---------- события ---------- */
 document.addEventListener("click", e => {
@@ -579,7 +626,7 @@ async function boot() {
 }
 setInterval(async () => {
   if (!Sess || !ME.profile) return;
-  try { const more = await loadFriends(); if (more) toast("Новая заявка в друзья"); ui.bell(); if (S.route === "friends") friendsFill(); chrome(); Jam.pollInvites() } catch { }
+  try { const more = await loadFriends(); if (more) toast("Новая заявка в друзья"); ui.bell(); if (S.route === "friends") friendsFill(); else if (S.route === "home") friendsNowFill(); chrome(); Jam.pollInvites() } catch { }
 }, 12000);
 setInterval(() => Upd.check(true), 30 * 60000);
 applyGlass(); document.body.dataset.theme = S.theme;
