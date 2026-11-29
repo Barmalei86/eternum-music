@@ -1,0 +1,65 @@
+/* Eternum Music: DJ-пульт */
+.djroot { container: dj / inline-size; padding-top: 2px }
+.djhead { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px }
+.djhead h1 { font-size: 28px; margin: 0 6px 0 0 } .djhead .seg { margin: 0 } .djsp { flex: 1 }
+.djbeat { padding: 5px 11px; border-radius: 10px; font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--mut); border: 1px solid var(--line) }
+.djbeat.on { color: #06210f; background: #4cf08a; border-color: #4cf08a; box-shadow: 0 0 16px rgb(76 240 138 / .7) }
+.djscore { font-weight: 700; color: #ffc43c; min-width: 54px; font-variant-numeric: tabular-nums }
+.djrecbtn { padding: 9px 18px; border-radius: 20px; font-weight: 600; color: #ff6b7d; border: 1px solid #ff4d6d; background: rgb(255 77 109 / .12); font-variant-numeric: tabular-nums; min-width: 132px }
+.djrecbtn.on { color: #fff; background: #e0304f; box-shadow: 0 0 20px rgb(255 77 109 / .6); animation: djrec 1.2s ease-in-out infinite } @keyframes djrec { 50% { box-shadow: 0 0 6px rgb(255 77 109 / .3) } }
+
+.djgrid { display: grid; grid-template-columns: minmax(0, 1fr) 176px minmax(0, 1fr); gap: 10px; align-items: stretch }
+.djd { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 20px; min-width: 0 }
+.djd.on { border-color: rgb(var(--acc) / .75) }
+.djtop { display: flex; align-items: center; gap: 10px; min-width: 0 } .djtop .pbtn { padding: 7px 14px; font-size: 13px; flex: none }
+.djcv .cv { width: 42px; height: 42px; border-radius: 10px; font-size: 18px }
+.djt { flex: 1; min-width: 0 } .djt b, .djt small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis } .djt b { font-size: 14px } .djt small { font-size: 12px; color: var(--mut) }
+.djd.loading .djt small { color: rgb(var(--accl)); animation: djrec2 1s ease-in-out infinite } @keyframes djrec2 { 50% { opacity: .35 } }
+.djwave { width: 100%; height: 60px; border-radius: 10px; background: rgb(0 0 0 / .35); cursor: pointer; touch-action: none }
+.djinfo { display: flex; justify-content: space-between; font-size: 12px; color: var(--mut); font-variant-numeric: tabular-nums } .djbpm { color: var(--txt); font-weight: 600 }
+.djmid { display: flex; align-items: center; gap: 8px; flex: 1 }
+.djplat { flex: 1; display: grid; place-items: center; min-width: 0; touch-action: none; cursor: grab }
+.djvin { position: relative; width: min(100%, 168px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; pointer-events: none;
+  background: radial-gradient(circle, transparent 0 31%, rgb(0 0 0 / .5) 31.5%, transparent 33%), repeating-radial-gradient(circle, #14141a 0 2px, #22222c 2px 4px); box-shadow: 0 8px 24px rgb(0 0 0 / .45), 0 0 0 3px rgb(255 255 255 / .1) }
+.djd.on .djvin { box-shadow: 0 8px 24px rgb(0 0 0 / .45), 0 0 0 3px rgb(var(--acc) / .8), 0 0 28px rgb(var(--acc) / .45) }
+.djvin::after { content: ""; position: absolute; left: 50%; top: 4%; width: 3px; height: 17%; margin-left: -1.5px; border-radius: 3px; background: #fff }
+.djvin span { display: block; width: 52%; aspect-ratio: 1 } .djvin span .cv { width: 100%; height: 100%; border-radius: 50%; font-size: 30px }
+.djtempo { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 48px; flex: none } .djtempo small { font-size: 11px; color: var(--mut); font-variant-numeric: tabular-nums }
+.djroot input[type=range].vert { writing-mode: vertical-lr; direction: rtl; width: 22px; height: 130px }
+.djroot input[type=range].vert::-webkit-slider-runnable-track { width: 5px; height: 100%; background: linear-gradient(to top, rgb(var(--acc)) var(--p), rgb(255 255 255 / .16) var(--p)) }
+.djroot input[type=range].vert::-webkit-slider-thumb { width: 22px; height: 12px; margin: 0 0 0 -8.5px; border-radius: 4px; background: #eef; box-shadow: 0 2px 6px rgb(0 0 0 / .6) }
+.djroot input[data-tempo]::-webkit-slider-runnable-track { background: rgb(255 255 255 / .16) }
+.djbtns, .djloops { display: flex; gap: 6px; align-items: center }
+.djb { flex: 1; min-width: 0; height: 36px; display: grid; place-items: center; border-radius: 11px; font-size: 13px; font-weight: 700; background: rgb(255 255 255 / .08); border: 1px solid var(--line) }
+.djb:hover { background: rgb(255 255 255 / .16) } .djb:active { transform: scale(.94) }
+.djb.play { flex: 1.4; background: rgb(var(--acc) / .4); border-color: rgb(var(--acc) / .8) }
+.djb.on { background: rgb(var(--acc)); border-color: rgb(var(--acc)); color: #fff }
+.djloops small { font-size: 11px; color: var(--mut); flex: none; margin-right: 2px } .djloops .djb { height: 30px }
+
+.djmix { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; padding: 12px 8px; border-radius: 20px }
+.djchs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px }
+.djch { display: flex; flex-direction: column; align-items: center; gap: 5px } .djch > b { font-size: 13px; color: var(--mut) }
+.knw { display: flex; flex-direction: column; align-items: center; gap: 1px } .knw small { font-size: 10px; color: var(--mut) }
+.knob { position: relative; width: 36px; height: 36px; border-radius: 50%; padding: 0; background: radial-gradient(circle at 35% 30%, #4a4a5c, #17171f); border: 2px solid rgb(255 255 255 / .18); touch-action: none; cursor: ns-resize }
+.knob.on { border-color: rgb(var(--acc)) } .knob i { position: absolute; inset: 0; transform: rotate(var(--r, 0deg)) } .knob i::after { content: ""; position: absolute; left: 50%; top: 3px; width: 3px; height: 10px; margin-left: -1.5px; border-radius: 3px; background: #fff }
+.djroot input[type=range].fader { height: 92px; margin-top: 4px }
+.djx { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--mut) } .djx input { flex: 1; min-width: 0; width: 100% }
+.djroot .djx input::-webkit-slider-runnable-track { background: rgb(255 255 255 / .18) } .djroot .djx input::-webkit-slider-thumb { width: 14px; height: 22px; margin-top: -8.5px; border-radius: 4px; background: #eef }
+
+.djpads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; padding: 8px; border-radius: 16px }
+.djb.pad { height: 40px; grid-auto-flow: column; justify-content: center; gap: 8px } .djb.pad kbd { font: 11px inherit; padding: 1px 6px; border-radius: 5px; background: rgb(0 0 0 / .35) }
+.pad.p0 { border-color: #ff6b7d } .pad.p1 { border-color: #4cd6ff } .pad.p2 { border-color: #ffc43c } .pad.p3 { border-color: #b57bff }
+.djhelp { margin-top: 8px }
+.mxrow .chip { flex: none } .mxrow .mb { opacity: 1 }
+
+/* узкое окно: микшер уходит под деки */
+@container dj (max-width: 780px) {
+  .djgrid { grid-template-columns: 1fr 1fr }
+  .djmix { grid-column: 1 / -1; grid-row: 2 }
+  .djch { flex-direction: row; justify-content: center; gap: 8px } .djchs { grid-template-columns: 1fr }
+  .djroot input[type=range].fader { writing-mode: horizontal-tb; direction: ltr; width: 110px; height: 18px; margin: 0 }
+  .djroot input[type=range].fader::-webkit-slider-runnable-track { width: auto; height: 5px; background: linear-gradient(to right, rgb(var(--acc)) var(--p), rgb(255 255 255 / .16) var(--p)) }
+  .djroot input[type=range].fader::-webkit-slider-thumb { width: 12px; height: 20px; margin: -7.5px 0 0 }
+  .djx { max-width: 360px; width: 100%; align-self: center }
+}
+@media (prefers-reduced-motion: reduce) { .djrecbtn.on, .djd.loading .djt small { animation: none } }

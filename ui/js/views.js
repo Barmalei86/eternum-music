@@ -3,7 +3,7 @@ const S = { route: "home", param: null, stack: [], theme: ld("et-theme", "glass"
 const THEMES = [["glass", "Стекло", "170 175 200"], ["violet", "Фиолет", "150 90 245"], ["blue", "Синий", "70 140 255"], ["rose", "Розовый", "245 95 160"],
   ["emerald", "Изумруд", "60 200 140"], ["crimson", "Алый", "240 70 80"], ["amber", "Янтарь", "250 170 50"], ["gta", "Майами", "255 79 160"],
   ["ocean", "Океан", "40 195 215"], ["sunset", "Закат", "255 118 72"], ["lime", "Лайм", "110 180 45"], ["indigo", "Индиго", "105 110 255"], ["graphite", "Графит", "165 170 190"], ["mocha", "Мокко", "205 148 98"]];
-const NAV = [["home", "Главная", "home"], ["search", "Поиск", "search"], ["library", "Библиотека", "lib"], ["playlists", "Плейлисты", "music"], ["friends", "Друзья", "users"]];
+const NAV = [["home", "Главная", "home"], ["search", "Поиск", "search"], ["library", "Библиотека", "lib"], ["playlists", "Плейлисты", "music"], ["dj", "DJ-пульт", "disc"], ["friends", "Друзья", "users"]];
 const ui = {};
 const nick = () => ME.profile?.nick || S.user.nick;
 const ago = ms => { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? "только что" : m < 60 ? m + " мин назад" : m < 1440 ? Math.round(m / 60) + " ч назад" : Math.round(m / 1440) + " дн назад" };
@@ -17,7 +17,7 @@ function applyGlass() { document.documentElement.style.setProperty("--ga", (0.03
 const CH = 50, ListOpts = {};
 const listKeys = id => Lists[id] || PL.get(id)?.tr || [];
 const aidOf = key => String(key).startsWith("dz:") ? String(key) : String(key).slice(3);
-const artistLink = t => t.aid != null ? `<a data-do="artist:${esc(t.aid)}">${esc(t.artist)}</a>` : t.artist ? `<a data-do="aname:${esc(t.artist)}">${esc(t.artist)}</a>` : "";
+const artistLink = t => t.src === "mix" ? esc(t.artist) : t.aid != null ? `<a data-do="artist:${esc(t.aid)}">${esc(t.artist)}</a>` : t.artist ? `<a data-do="aname:${esc(t.artist)}">${esc(t.artist)}</a>` : "";
 function row(k, listId, i, o = {}) {
   const t = Tk.get(k); if (!t) return "";
   if (!t.cover) needCover(t);
@@ -120,6 +120,7 @@ const V = {
   friends: () => { const tabs = `<div class="seg gl">${[["friends", "Друзья"], ["top", "Таблица лидеров"]].map(t => `<button class="${(S.ftab || "friends") === t[0] ? "on" : ""}" data-do="ftab:${t[0]}">${t[1]}</button>`).join("")}</div>`;
     return S.ftab === "top" ? `<h1>Друзья</h1>${tabs}<div class="seg gl" style="margin-left:8px">${[["friends", "Среди друзей"], ["all", "Все пользователи"]].map(t => `<button class="${(S.lbs || "friends") === t[0] ? "on" : ""}" data-do="lbs:${t[0]}">${t[1]}</button>`).join("")}</div><p class="mut" style="margin:-4px 0 14px">Кто больше всех слушает музыку в Eternum</p><div id="lb"></div>`
       : `<h1>Друзья</h1>${tabs}<label class="search gl">${ic("search")}<input id="fq" value="${esc(S.fq)}" placeholder="Найти человека по нику…" autocomplete="off"></label><div id="fres"></div><div id="flist"></div>` },
+  dj: () => DJ.view(),
   profile: () => `<div id="prof">${'<div class="spin"></div>'}</div>`,
   artist: () => `<div id="art"><div class="spin"></div></div>`,
   settings: () => `<h1>Настройки</h1><h2 style="margin-top:0">Цвет приложения</h2>
@@ -145,6 +146,7 @@ const A = {
   playlist: async tk => { const p = plById(S.param); if (p && !p.loaded) { try { await ensurePl(p.id) } catch (e) { toast("Плейлист не загрузился: " + e.message) } if (S.tk === tk) { const k = S.tk; $("#view").innerHTML = V.playlist(); A.playlistBind(); S.tk = k } } else A.playlistBind() },
   playlistBind: () => { watchMore(); bindAdd() },
   friends: () => { if (S.ftab === "top") lbFill(); else { friendsFill(); if (S.fq) fSearch() } },
+  dj: () => DJ.mount(),
   profile: tk => profFill(tk),
   artist: tk => artFill(tk),
   settings: () => { }
@@ -299,7 +301,9 @@ async function profFill(tk) {
       ${fav?.k && reg({ ...fav, n: undefined }) ? sec("Самый любимый трек", `<button class="last gl" data-play-one="${esc(fav.k)}">${cv(fav.cover, fav.title)}<span class="t"><b>${esc(fav.title)}</b><small>${esc(fav.artist)} · ${times(Number(fav.n) || 1)}</small></span></button>`) : ""}
       ${sec("Друзья", fr.length ? `<div class="avs">${fr.map(f => `<button data-do="user:${f.id}">${avatar(f)}<small>${esc(f.nick)}</small></button>`).join("")}</div>` : (own ? '<p class="mut">Пока нет друзей</p>' : ""))}
       ${sec("Подписки на артистов", fo.length ? `<div class="avs">${fo.slice(0, 30).map(a => `<button data-do="artist:${esc(aidOf(a.key))}">${cv(a.img, a.name, "av")}<small>${esc(a.name)}</small></button>`).join("")}</div>` : (own ? '<p class="mut">Нажми на имя артиста у любого трека и подпишись</p>' : ""))}
+      <div id="pmix"></div>
       ${sec("Открытые плейлисты", pls.length ? `<div class="grid">${pls.map(pcard).join("")}</div>` : (own ? '<p class="mut">Сделай плейлист открытым, и друзья увидят его здесь</p>' : ""))}`;
+    DJ.profile(uid, tk);
     rankFill(tk, uid, own ? Listen.show() : Number(p.listen_ms) || 0);
   } catch (e) { if (S.tk === tk) el.innerHTML = `<p class="mut" style="margin-top:30px">Не удалось загрузить профиль: ${esc(e.message)}</p>` }
 }
@@ -325,7 +329,7 @@ function chrome() {
   $("#nav").innerHTML = NAV.map(n => `<button class="${S.route === n[0] || (S.route === "playlist" && n[0] === "playlists") || (S.route === "artist" && n[0] === "library") ? "on" : ""}" data-r="${n[0]}">${ic(n[2])}<span>${n[1]}</span>${n[0] === "friends" && inbox ? `<i class="bd">${inbox}</i>` : ""}</button>`).join("");
   const lk = Player.locked();
   const yt = Player.mode === "yt";
-  $("#bar").innerHTML = `<div class="np${yt ? " yt" : ""}" data-a="lyr">${yt ? '<span id="bartile" class="tile"></span>' : cv(t?.cover, t?.title || "E")}<div><b>${tt}</b><small>${Player.resolving ? "Ищу полную версию…" : ar}</small></div></div>
+  $("#bar").innerHTML = `<div class="np${yt ? " yt" : ""}" data-a="lyr">${yt ? '<span id="bartile" class="tile"></span>' : cv(t?.cover, t?.title || "E")}<div><b>${tt}</b><small>${Player.resolving ? (t?.src === "mix" ? "Загружаю микс…" : "Ищу полную версию…") : ar}</small></div></div>
    <div class="mid"><div class="ctl"><button data-a="shuf" class="${Player.shuf ? "on" : ""}" ${lk ? "disabled" : ""} aria-label="Перемешать">${ic("shuf")}</button><button data-a="prev" aria-label="Назад">${ic("prev")}</button>
      <button class="pbig" data-a="pp" aria-label="Играть/пауза">${ic(Player.playing ? "pause" : "play")}</button><button data-a="next" aria-label="Дальше">${ic("next")}</button>
      <button data-a="rep" class="${Player.rep ? "on" : ""}" ${lk ? "disabled" : ""} aria-label="Повтор">${ic(Player.rep === 2 ? "rep1" : "rep")}</button></div>
@@ -426,6 +430,7 @@ function trackMenu(k, x, y, listId) {
     { t: isLiked(k) ? "Убрать из любимых" : "В любимые", ic: isLiked(k) ? "heartf" : "heart", f: () => DO.like(k) },
     { t: "Играть следующим", ic: "queue", f: () => host ? Jam.hostAdd([k], true) : Player.enqueue(k, true) }, { t: "В очередь", ic: "queue", f: () => host ? Jam.hostAdd([k]) : Player.enqueue(k) },
     "-", { t: "Добавить в плейлист", ic: "plus", sub: 1, f: () => addMenu(k, x, y) },
+    ...(DjCore.okKey(k) ? [{ t: "На DJ-пульт", ic: "disc", f: () => DJ.send(k) }] : []),
     ...(own ? [{ t: "Убрать из этого плейлиста", ic: "trash", cls: "danger", f: () => { plRemove(own, k); const l = $("#pl-list"); if (l) { l.innerHTML = own.tr.length ? listHtml(own.id, own.tr, { num: true, drag: true }) : '<p class="mut">Пока пусто.</p>'; watchMore() } } }] : []),
     ...(t.aid != null ? ["-", { t: "Перейти к артисту", ic: "user", f: () => go("artist", String(t.aid)) }, { t: isFollowing("au:" + t.aid) ? "Отписаться от артиста" : "Подписаться на артиста", ic: "users", f: () => toggleFollow({ key: "au:" + t.aid, name: t.artist, img: undefined }).then?.(() => 0) || toast(isFollowing("au:" + t.aid) ? "Вы подписались на " + t.artist : "Подписка снята") }] : [])
   ], x, y);
@@ -561,7 +566,7 @@ document.addEventListener("drop", e => {
 document.addEventListener("dragend", () => { dragK = null; $$(".tr.drop").forEach(x => x.classList.remove("drop")) });
 document.addEventListener("keydown", e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); S.stab = "tracks"; go("search"); setTimeout(() => $("#q2")?.focus(), 0) }
-  if (e.code === "Space" && !/INPUT|TEXTAREA|BUTTON/.test(e.target.tagName) && !$("#mdl")) { e.preventDefault(); Player.toggle() }
+  if (e.code === "Space" && !/INPUT|TEXTAREA|BUTTON/.test(e.target.tagName) && !$("#mdl") && S.route !== "dj") { e.preventDefault(); Player.toggle() }
   if (e.key === "Escape" && NP.open && !$("#mdl")) npToggle(false);
 });
 $("#gear").onclick = () => go("settings"); $("#av").onclick = () => go("profile", null);

@@ -10,8 +10,8 @@ const Player = {
   a: null, yt: null, ytP: null, mode: null, cur: null, q: [], base: [], qi: 0, shuf: ld("et-shuf", false), rep: ld("et-rep", 0), playing: false, vol: volInit(),
   tries: 0, counted: false, lastTick: 0, tok: 0, cands: [], ci: 0, clipMode: false, okd: false, skips: 0, resolving: false, startPos: 0, pend: null, lastSave: 0,
   get t() { return this.cur ? Tk.get(this.cur) : null },
-  get pos() { if (this.pend != null) return this.pend; try { return this.mode === "yt" ? (this.yt?.getCurrentTime?.() || 0) * 1000 : this.a ? this.a.currentTime * 1000 : 0 } catch { return 0 } },
-  get dur() { try { if (this.mode === "yt") { const d = this.yt?.getDuration?.() || 0; return d ? d * 1000 : (this.t?.ms || 0) } const d = this.a?.duration; return d && isFinite(d) ? d * 1000 : (this.t?.ms || 0) } catch { return this.t?.ms || 0 } },
+  get pos() { if (this.pend != null) return this.pend; if (this.mode === "mx") return MixPlay.pos() * 1000; try { return this.mode === "yt" ? (this.yt?.getCurrentTime?.() || 0) * 1000 : this.a ? this.a.currentTime * 1000 : 0 } catch { return 0 } },
+  get dur() { try { if (this.mode === "mx") return MixPlay.dur * 1000 || this.t?.ms || 0; if (this.mode === "yt") { const d = this.yt?.getDuration?.() || 0; return d ? d * 1000 : (this.t?.ms || 0) } const d = this.a?.duration; return d && isFinite(d) ? d * 1000 : (this.t?.ms || 0) } catch { return this.t?.ms || 0 } },
   locked() { return typeof Jam !== "undefined" && Jam.guest() },
 
   init() {
@@ -66,16 +66,19 @@ const Player = {
     const t = Tk.get(key); if (!t) return;
     const a = this.init(); this.stopEngines(); this.cur = key; this.tries = 0; this.counted = false; this.tok++; this.cands = []; this.ci = 0; this.okd = false; this.clipMode = false; this.startPos = pos; this.pend = null; this.deep = false; this.lastErr = 0;
     this.playing = auto; this.mode = null; this.media();
+    if (auto && typeof DJ !== "undefined") DJ.yield();   // плеер и DJ-пульт не играют одновременно
+    if (t.src === "mix") { this.mode = "mx"; MixPlay.load(t, auto, pos); ui.player(true); this.ev("track"); this.prefetch(); return }
     if (needsResolve(t)) { this.resolving = true; ui.player(true); this.ev("track"); this.resolve(t, auto, this.tok); return }
     this.resolving = false; this.mode = "au";
     a.src = t.uri; a.volume = volGain(this.vol); if (pos) a.addEventListener("loadedmetadata", () => { a.currentTime = pos / 1000 }, { once: true });
     if (auto) a.play().catch(e => { if (e.name !== "AbortError") this.fail() }); else a.pause();
     ui.player(true); this.ev("track"); this.prefetch();
   },
-  stopEngines() { try { this.a?.pause() } catch { } try { this.yt?.stopVideo?.() } catch { } },   // stopVideo, а не pauseVideo: видео, которое ещё грузится, не должно стартовать само
+  stopEngines() { if (typeof MixPlay !== "undefined") MixPlay.stop(); try { this.a?.pause() } catch { } try { this.yt?.stopVideo?.() } catch { } },   // stopVideo, а не pauseVideo: видео, которое ещё грузится, не должно стартовать само
   /* Принудительно включить или поставить на паузу в том режиме, в котором трек реально играет (для гостя сессии) */
   setPlay(on) {
     if (!this.cur || this.resolving || !this.mode) return;
+    if (this.mode === "mx") return MixPlay.set(on);
     if (this.mode === "yt") { if (on && !this.playing) this.yt?.playVideo?.(); else if (!on && this.playing) this.yt?.pauseVideo?.() }
     else { const a = this.a; if (!a) return; if (on && a.paused) a.play().catch(() => { }); else if (!on && !a.paused) a.pause() }
   },
@@ -179,6 +182,8 @@ const Player = {
     if (this.locked()) return Jam.remote("pp");
     if (!this.cur) return;
     if (this.pend != null) { this.load(this.cur, true, this.pend); return }   // трек восстановлен после перезапуска: запускаем с сохранённой позиции
+    if (!this.playing && typeof DJ !== "undefined") DJ.yield();
+    if (this.mode === "mx") return MixPlay.toggle();
     if (this.mode === "yt") { this.playing ? this.yt.pauseVideo() : this.yt.playVideo(); return }
     const a = this.init(); if (a.paused) a.play().catch(() => this.fail()); else a.pause();
   },
@@ -186,11 +191,11 @@ const Player = {
     if (this.locked() && !force) return;
     if (!this.cur) return;
     if (this.pend != null) { this.pend = Math.max(0, ms); ui.tick(true); return }
-    if (this.mode === "yt") this.yt.seekTo(Math.max(0, ms / 1000), true); else if (this.a) this.a.currentTime = Math.max(0, ms / 1000);
+    if (this.mode === "mx") MixPlay.seek(Math.max(0, ms / 1000)); else if (this.mode === "yt") this.yt.seekTo(Math.max(0, ms / 1000), true); else if (this.a) this.a.currentTime = Math.max(0, ms / 1000);
     ui.tick(true); this.ev("seek");
   },
   seekFrac(f) { this.seek(f * this.dur) },
-  setVol(v) { this.vol = v; sv("et-vol", v); if (this.a) this.a.volume = volGain(v); try { this.yt?.setVolume?.(Math.round(volGain(v) * 100)) } catch { }
+  setVol(v) { this.vol = v; sv("et-vol", v); if (this.a) this.a.volume = volGain(v); if (typeof MixPlay !== "undefined") { MixPlay.volume(); DJ.volume() } try { this.yt?.setVolume?.(Math.round(volGain(v) * 100)) } catch { }
     for (const id of ["vol", "npvol"]) { const e = document.getElementById(id); if (e && +e.value !== v) { e.value = v; if (typeof rngFill === "function") rngFill(e) } } },
   toggleShuf() { if (this.locked()) return; this.shuf = !this.shuf; sv("et-shuf", this.shuf); if (this.cur) { this.q = this.shuf ? this.shuffled(this.cur) : this.base.slice(); this.qi = Math.max(0, this.q.indexOf(this.cur)) } ui.player(); this.ev("queue") },
   cycleRep() { if (this.locked()) return; this.rep = (this.rep + 1) % 3; sv("et-rep", this.rep); ui.player() },
@@ -199,6 +204,11 @@ const Player = {
     if (!this.cur) return this.play(key, [key]);
     const at = next ? this.qi + 1 : this.q.length; this.q.splice(at, 0, key); if (!this.base.includes(key)) this.base.push(key);
     toast(next ? "Сыграет следующим" : "Добавлено в очередь");
+  },
+  /* Замолчать, не забывая трек: нужно, когда включают DJ-пульт */
+  hush() {
+    if (this.resolving) { this.tok++; this.stopEngines(); this.resolving = false; this.playing = false; this.mode = null; this.pend = this.startPos; ui.player() }
+    else if (this.playing) this.toggle();
   },
   stop() { this.tok++; this.stopEngines(); this.cur = null; this.mode = null; this.playing = false; this.q = []; this.base = []; if (this.a) this.a.removeAttribute("src"); ui.player() },
   media() {
