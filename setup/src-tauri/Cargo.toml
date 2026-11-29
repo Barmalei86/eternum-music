@@ -1,6 +1,6 @@
 [package]
 name = "eternum-setup"
-version = "1.2.2"
+version = "1.2.3"
 description = "Eternum Music Installer"
 edition = "2021"
 
