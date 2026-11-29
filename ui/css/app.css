@@ -357,3 +357,8 @@ h1 .hn { font-style: normal }
 .np-vol { display: flex; align-items: center; gap: 12px; margin: 6px 10px 2px; color: var(--mut) }
 .np-vol svg { flex: none; width: 18px; height: 18px }
 .np-vol input[type=range] { flex: 1; min-width: 0; width: 100%; height: 18px; cursor: pointer }
+
+.cgrp { margin-bottom: 18px }
+.gt { display: flex; align-items: baseline; justify-content: space-between; gap: 12px }
+h3.gt { font-size: 17px; margin: 16px 0 10px }
+.gmore { margin-top: 12px }

@@ -281,12 +281,18 @@ function npCtl() {
    <button class="pbig" data-a="pp" ${lk ? "disabled" : ""} aria-label="Играть/пауза">${ic(Player.playing ? "pause" : "play", 24)}</button><button data-a="next" ${lk ? "disabled" : ""} aria-label="Дальше">${ic("next", 24)}</button>
    <button data-a="rep" class="${Player.rep ? "on" : ""}" ${lk ? "disabled" : ""} aria-label="Повтор">${ic(Player.rep === 2 ? "rep1" : "rep")}</button>`;
 }
+/* Ссылка на страницу трека на Genius: прямая, если текст найден там, иначе поиск Genius по исполнителю и названию. Есть у каждого трека */
+function genLink(ly) {
+  const t = Player.t; let u = ly?.url;
+  if (!u && t) { const q = lyQuery(t); u = "https://genius.com/search?q=" + enc((q.a + " " + q.n).trim()) }
+  return u ? `<a data-ext="${esc(u)}">Открыть на Genius ↗</a>` : "";
+}
 function npLyrics(ly) {
   const box = $("#npl"), src = $("#nps"); if (!box) return;
-  if (ly.none) { box.innerHTML = `<p class="np-note">${ly.instr ? "Это инструментальный трек." : "Текст для этого трека не нашёлся ни на Genius, ни в LRCLIB. У независимых артистов его часто нет."}</p>`; src.textContent = ""; return }
+  if (ly.none) { box.innerHTML = `<p class="np-note">${ly.instr ? "Это инструментальный трек." : "Текст для этого трека не нашёлся ни на Genius, ни в LRCLIB. У независимых артистов его часто нет."}</p>`; src.innerHTML = genLink(ly); return }
   approxTimes(ly, Player.dur || Player.t?.ms || 0);
   box.innerHTML = '<div class="np-pad"></div>' + ly.lines.map((x, i) => x.sec ? `<p class="sec" data-i="${i}">${esc(x.l)}</p>` : x.l ? `<p data-i="${i}">${esc(x.l)}</p>` : '<p class="gap"></p>').join("") + '<div class="np-pad"></div>';
-  src.innerHTML = `Текст: ${ly.url ? `<a data-ext="${esc(ly.url)}">${esc(ly.src)}</a>` : esc(ly.src)}${ly.synced ? "" : " · тайминг примерный"}`;
+  src.innerHTML = `Текст: ${esc(ly.src)}${ly.synced ? "" : " · тайминг примерный"} · ${genLink(ly)}`;
   box.onwheel = box.onpointerdown = () => { NP.manual = performance.now() };
   box.onclick = e => { const p = e.target.closest("p[data-i]"); if (!p || Player.locked()) return; const x = ly.lines[+p.dataset.i]; if (x?.t != null) Player.seek(x.t) };
   NP.active = -1; NP.word = -1;
