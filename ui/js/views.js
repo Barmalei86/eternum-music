@@ -54,6 +54,24 @@ const skel = n => '<div class="sk"></div>'.repeat(n);
 function likesPl() { return { id: "likes", kind: "likes", name: "Любимые треки", desc: "Всё, что ты отметил сердцем", tr: [...ME.likes.keys()].filter(k => Tk.has(k) || (reg(ME.likes.get(k)), true)), loaded: true } }
 function histPl() { const seen = new Set(), tr = []; ME.hist.forEach(e => { if (!seen.has(e.k)) { seen.add(e.k); reg(e.t); tr.push(e.k) } }); return { id: "history", kind: "hist", name: "Недавно прослушанное", desc: "", tr: tr.slice(0, 200), loaded: true } }
 function plById(id) { if (id === "likes") { const p = likesPl(); PL.set("likes", p); return p } if (id === "history") { const p = histPl(); PL.set("history", p); return p } return PL.get(id) }
+/* ---------- Недавние плейлисты (сайдбар) ---------- */
+const REC_N = 7, RECK = ["audius", "deezer", "public"];
+const recLoad = () => ld(uk("et-recpl"), []);
+function recNote(id) {
+  const p = id && id !== "history" ? plById(id) : null; if (!p) return;
+  const own = p.kind === "mine" || p.kind === "likes", snap = { id: p.id, kind: p.kind, raw: p.raw, rid: p.rid, name: p.name, desc: p.desc, by: p.by, count: p.count ?? p.tr?.length, cover: !own && typeof p.cover === "string" && p.cover.length < 600 ? p.cover : null };
+  sv(uk("et-recpl"), [snap, ...recLoad().filter(x => x.id !== id)].slice(0, REC_N)); recFill();
+}
+function recFill() {
+  const el = $("#recw"); if (!el) return;
+  const list = recLoad().map(x => {
+    let p = x.id === "likes" ? plById("likes") : PL.get(x.id);
+    if (!p && RECK.includes(x.kind)) { p = { ...x, tr: [], loaded: false }; PL.set(x.id, p) }
+    return p && (p.kind === "mine" ? ME.pls.some(m => m.id === p.id) : true) ? { p, x } : null;
+  }).filter(Boolean);
+  el.hidden = !list.length;
+  el.innerHTML = list.length ? `<div class="rect">Недавние плейлисты</div>` + list.map(({ p, x }) => `<button class="rec${S.route === "playlist" && S.param === p.id ? " on" : ""}" data-pl="${esc(p.id)}" title="${esc(p.name)}">${p.cover || !p.tr?.length ? cv(p.cover || x.cover, p.name) : plCv(p)}<span>${esc(p.name)}</span></button>`).join("") : "";
+}
 function personRow(p) {
   const st = friendState(p.id), lt = p.last_track && Date.now() - (p.last_track.at || 0) < 300000 && isOnline(p) ? p.last_track : null;
   const btn = st === "friend" ? `<button class="pbtn off" data-do="jam:${p.id}">${ic("users", 14)} Слушать вместе</button>` : st === "incoming" ? `<button class="pbtn" data-do="fok:${p.id}">Принять</button><button class="pbtn off" data-do="fno:${p.id}">Отклонить</button>`
@@ -130,6 +148,7 @@ const A = {
   settings: () => { }
 };
 function fillHome() {
+  recFill();
   if (S.route !== "home") return;
   const mx = $("#mixes"), pop = $("#pop"), cats = $("#cats"), tr = $("#trpl"); if (!mx) return;
   mx.innerHTML = Mix.ids.length ? Mix.ids.map(id => pcard(PL.get(id))).join("") : Mix.busy || !ME.ready ? skel(4) : '<p class="mut">Включи пару треков, и здесь появятся миксы дня</p>';
@@ -255,6 +274,7 @@ async function artFill(tk) {
 function chrome() {
   const t = Player.t, tt = t ? esc(t.title) : "Ничего не играет", ar = t ? esc(t.artist) : "Выбери трек";
   const inbox = ME.incoming.length;
+  recFill();
   $("#nav").innerHTML = NAV.map(n => `<button class="${S.route === n[0] || (S.route === "playlist" && n[0] === "playlists") || (S.route === "artist" && n[0] === "library") ? "on" : ""}" data-r="${n[0]}">${ic(n[2])}<span>${n[1]}</span>${n[0] === "friends" && inbox ? `<i class="bd">${inbox}</i>` : ""}</button>`).join("");
   const lk = Player.locked();
   const yt = Player.mode === "yt";
@@ -421,8 +441,8 @@ const DO = {
   gmore: g => { GOPEN.has(g) ? GOPEN.delete(g) : GOPEN.add(g); S.route === "home" ? fillHome() : go(S.route, S.param) }, artist: id => go("artist", id), aname: async (n, el) => { try { const id = await findArtist(n); if (id) go("artist", id); else { S.sq = n; S.stab = "artists"; go("search") } } catch { S.sq = n; S.stab = "artists"; go("search") } }, asearch: n => { S.sq = n; S.stab = "artists"; go("search"); }, pl: id => go("playlist", id), user: id => go("profile", id === myId() ? null : id),
   stab: t => { S.stab = t; render() }, lib: t => { S.lib = t; if (S.route !== "library") go("library"); else render() },
   newpl: () => newPlaylistModal(), findpl: () => { S.stab = "playlists"; go("search"); setTimeout(() => $("#q2")?.focus(), 0) },
-  playpl: () => { const p = plById(S.param); if (p?.tr.length) Player.play(p.tr[0], p.tr) }, playlk: () => { const p = plById("likes"); Player.play(p.tr[0], p.tr) },
-  shufpl: () => { const p = plById(S.param); if (!p?.tr.length) return; if (!Player.shuf) Player.toggleShuf(); Player.play(p.tr[Math.floor(Math.random() * p.tr.length)], p.tr) },
+  playpl: () => { const p = plById(S.param); if (p?.tr.length) { Player.play(p.tr[0], p.tr); recNote(p.id) } }, playlk: () => { const p = plById("likes"); Player.play(p.tr[0], p.tr); recNote("likes") },
+  shufpl: () => { const p = plById(S.param); if (!p?.tr.length) return; if (!Player.shuf) Player.toggleShuf(); Player.play(p.tr[Math.floor(Math.random() * p.tr.length)], p.tr); recNote(p.id) },
   editpl: () => { const p = plById(S.param); if (p?.kind === "mine") editPlaylistModal(p) },
   pubpl: async () => { const p = plById(S.param); try { await plUpdate(p, { pub: !p.pub }); toast(p.pub ? "Плейлист открыт: его видят друзья и поиск" : "Плейлист стал закрытым"); render() } catch (e) { toast(e.message) } },
   delpl: async () => { const p = plById(S.param); if (await confirmBox(`Удалить плейлист «${p.name}»?`)) { try { await plDelete(p); S.stack = []; go("playlists", null, false) } catch (e) { toast(e.message) } } },
@@ -462,7 +482,7 @@ document.addEventListener("click", e => {
   }
   const adj = e.target.closest("[data-adj]"); if (adj && NP.key) { NP.adj[NP.key] = (NP.adj[NP.key] || 0) + +adj.dataset.adj; sv("et-adj", NP.adj); const v = $("#adjv"); if (v) v.textContent = ((NP.adj[NP.key] || 0) / 1000).toFixed(1) + " с"; return }
   const one = e.target.closest("[data-play-one]"); if (one) { Player.play(one.dataset.playOne, [one.dataset.playOne]); return }
-  const rw = e.target.closest(".tr[data-k]"); if (rw) { const id = rw.dataset.list; Player.play(rw.dataset.k, listKeys(id)); return }
+  const rw = e.target.closest(".tr[data-k]"); if (rw) { const id = rw.dataset.list; Player.play(rw.dataset.k, listKeys(id)); recNote(id); return }
   const pa = e.target.closest("[data-addk]"); if (pa) return;
   if (!e.target.closest("#bellp,#bell")) $("#bellp").hidden = true;
 });
@@ -548,7 +568,7 @@ function render() {
 }
 async function boot() {
   if (!Sess) return showAuth();
-  S.user = Sess.user; loadLocal(); render();
+  S.user = Sess.user; loadLocal(); Player.restore(); render();
   loadCatalog(() => { if (S.route === "home") fillHome() }).catch(e => toast("Каталог: " + e.message));
   buildMixes().then(() => { if (S.route === "home") fillHome() }).catch(() => { });
   loadMe().then(() => { topbar(); chrome(); if (S.route === "home") fillHome(); else if (S.route === "friends") friendsFill(); buildMixes().then(() => S.route === "home" && fillHome()).catch(() => { }); Jam.pollInvites(); Jam.resume(); touchPresence(null) })

@@ -5,9 +5,9 @@
 const loadScript = src => new Promise((ok, no) => { const e = document.createElement("script"); e.src = src; e.onload = ok; e.onerror = () => no(new Error("Не загрузился " + src)); document.head.append(e) });
 const Player = {
   a: null, yt: null, ytP: null, mode: null, cur: null, q: [], base: [], qi: 0, shuf: ld("et-shuf", false), rep: ld("et-rep", 0), playing: false, vol: ld("et-vol", 70),
-  tries: 0, counted: false, lastTick: 0, tok: 0, cands: [], ci: 0, clipMode: false, okd: false, skips: 0, resolving: false, startPos: 0,
+  tries: 0, counted: false, lastTick: 0, tok: 0, cands: [], ci: 0, clipMode: false, okd: false, skips: 0, resolving: false, startPos: 0, pend: null, lastSave: 0,
   get t() { return this.cur ? Tk.get(this.cur) : null },
-  get pos() { try { return this.mode === "yt" ? (this.yt?.getCurrentTime?.() || 0) * 1000 : this.a ? this.a.currentTime * 1000 : 0 } catch { return 0 } },
+  get pos() { if (this.pend != null) return this.pend; try { return this.mode === "yt" ? (this.yt?.getCurrentTime?.() || 0) * 1000 : this.a ? this.a.currentTime * 1000 : 0 } catch { return 0 } },
   get dur() { try { if (this.mode === "yt") { const d = this.yt?.getDuration?.() || 0; return d ? d * 1000 : (this.t?.ms || 0) } const d = this.a?.duration; return d && isFinite(d) ? d * 1000 : (this.t?.ms || 0) } catch { return this.t?.ms || 0 } },
   locked() { return typeof Jam !== "undefined" && Jam.guest() },
 
@@ -28,9 +28,25 @@ const Player = {
   },
   tickCount() {
     const n = performance.now(); if (n - this.lastTick > 220) { this.lastTick = n; ui.tick() }
+    if (n - this.lastSave > 4000) this.save();
     if (!this.counted && this.cur && (this.pos >= 20000 || (this.dur && this.pos > this.dur * .4))) { this.counted = true; ui.counted(this.t) }
   },
-  set(p) { if (this.playing !== p) { this.playing = p; ui.player(); this.ev(p ? "play" : "pause") } },
+  set(p) { if (this.playing !== p) { this.playing = p; this.save(); ui.player(); this.ev(p ? "play" : "pause") } },
+  /* Последний трек переживает перезапуск: ключ, позиция и кусок очереди */
+  save() {
+    this.lastSave = performance.now();
+    try {
+      if (!this.cur || !this.t || this.locked() || typeof Sess === "undefined" || !Sess) return;
+      const from = Math.max(0, this.qi - 5), w = this.q.slice(from, from + 60).map(k => Tk.get(k)).filter(Boolean).map(slim);
+      sv(uk("et-last"), { t: slim(this.t), pos: this.pend != null ? this.pend : this.pos, q: w, qi: Math.max(0, this.qi - from), at: Date.now() });
+    } catch { }
+  },
+  restore() {
+    const l = ld(uk("et-last"), null); if (!l || !l.t || !l.t.k) return;
+    reg(l.t); const q = (l.q || []).map(t => (reg(t), t.k)).filter(Boolean);
+    this.q = q.includes(l.t.k) ? q : [l.t.k]; this.base = this.q.slice(); this.qi = Math.max(0, this.q.indexOf(l.t.k));
+    this.cur = l.t.k; this.pend = Math.max(0, +l.pos || 0); this.playing = false; this.mode = null; this.resolving = false;
+  },
   ev(e) { if (typeof Jam !== "undefined") Jam.onPlayer(e) },
   finished() { if (this.locked()) return this.set(false); this.next(true) },
   fullOk(ms) { const ex = this.t?.ms || 0; return !(ms && ((ex && ms < ex * MIN_FULL) || ms < 45000)) },
@@ -45,7 +61,7 @@ const Player = {
   },
   load(key, auto = true, pos = 0) {
     const t = Tk.get(key); if (!t) return;
-    const a = this.init(); this.stopEngines(); this.cur = key; this.tries = 0; this.counted = false; this.tok++; this.cands = []; this.ci = 0; this.okd = false; this.clipMode = false; this.startPos = pos; this.deep = false; this.lastErr = 0;
+    const a = this.init(); this.stopEngines(); this.cur = key; this.tries = 0; this.counted = false; this.tok++; this.cands = []; this.ci = 0; this.okd = false; this.clipMode = false; this.startPos = pos; this.pend = null; this.deep = false; this.lastErr = 0;
     this.playing = auto; this.mode = null; this.media();
     if (needsResolve(t)) { this.resolving = true; ui.player(true); this.ev("track"); this.resolve(t, auto, this.tok); return }
     this.resolving = false; this.mode = "au";
@@ -159,12 +175,14 @@ const Player = {
   toggle() {
     if (this.locked()) return Jam.remote("pp");
     if (!this.cur) return;
+    if (this.pend != null) { this.load(this.cur, true, this.pend); return }   // трек восстановлен после перезапуска: запускаем с сохранённой позиции
     if (this.mode === "yt") { this.playing ? this.yt.pauseVideo() : this.yt.playVideo(); return }
     const a = this.init(); if (a.paused) a.play().catch(() => this.fail()); else a.pause();
   },
   seek(ms, force) {
     if (this.locked() && !force) return;
     if (!this.cur) return;
+    if (this.pend != null) { this.pend = Math.max(0, ms); ui.tick(true); return }
     if (this.mode === "yt") this.yt.seekTo(Math.max(0, ms / 1000), true); else if (this.a) this.a.currentTime = Math.max(0, ms / 1000);
     ui.tick(true); this.ev("seek");
   },
@@ -188,3 +206,5 @@ const Player = {
     } catch { }
   }
 };
+addEventListener("beforeunload", () => Player.save());
+document.addEventListener("visibilitychange", () => { if (document.hidden) Player.save() });
