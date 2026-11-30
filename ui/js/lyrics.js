@@ -128,8 +128,8 @@ const Ly = new Map(), LyStore = ld("et-ly5", {});
 function getLyrics(t) {
   if (Ly.has(t.k)) return Ly.get(t.k);
   if (LyStore[t.k]) { const r = Promise.resolve(LyStore[t.k]); Ly.set(t.k, r); return r }
-  const p = Promise.allSettled(t.src === "mix" ? [] : [geniusFetch(t), lrclibFetch(t)]).then(([g, l]) => {
-    const r = buildLy(g?.value || null, l?.value || null, t);
+  const p = Promise.allSettled([geniusFetch(t), lrclibFetch(t)]).then(([g, l]) => {
+    const r = buildLy(g.value || null, l.value || null, t);
     if (r.synced) { LyStore[t.k] = r; const ks = Object.keys(LyStore); if (ks.length > 150) delete LyStore[ks[0]]; sv("et-ly5", LyStore) }
     else { if (r.none) Ly.delete(t.k); else setTimeout(() => Ly.delete(t.k), 90000) }   // без точного тайминга пробуем снова через полторы минуты (мог быть сбой сети)
     return r;

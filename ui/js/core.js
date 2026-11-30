@@ -38,7 +38,6 @@ async function J(method, url, opt) {
 
 /* ---------- Иконки ---------- */
 const I = {
-  disc: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 6.500a5.500 5.500 0 0 0-5.500 5.500"/>',
   home: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   lib: '<path d="M5 20V10M12 20V4M19 20v-7"/>',

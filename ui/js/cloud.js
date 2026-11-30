@@ -212,14 +212,14 @@ async function authUp(email, pass, nick) {
   const d = await J("POST", `${SB()}/auth/v1/signup`, { headers: sbH(), body: JSON.stringify({ email, password: pass, data: { nick } }) });
   if (!d.access_token) return false; setSess(d); return true;
 }
-function logout() { if (typeof DJ !== "undefined") DJ.reset(); Sess = null; localStorage.removeItem("et-sess"); resetMe(); Player?.stop?.(); showAuth() }
+function logout() { Sess = null; localStorage.removeItem("et-sess"); resetMe(); Player?.stop?.(); showAuth() }
 
 /* ---------- Часы прослушивания ----------
    Считаем секунды, пока музыка реально играет (пауза, загрузка и поиск версии не считаются).
    Всё копится локально, а раз в полминуты отправляется в профиль (supabase/listen_123.sql). Без этой SQL-функции время видно только тебе. */
 const Listen = {
   loc: null, uid: null, pend: 0, bad: 0, saveAt: 0, flushAt: 0, synced: false,
-  playing() { const P = typeof Player !== "undefined" ? Player : null; if (!P || !P.playing || P.resolving) return false; return P.mode === "yt" || P.mode === "mx" ? true : P.mode === "au" ? !!P.a && !P.a.paused && !P.a.ended && P.a.readyState > 2 : false },
+  playing() { const P = typeof Player !== "undefined" ? Player : null; if (!P || !P.playing || P.resolving) return false; return P.mode === "yt" ? true : P.mode === "au" ? !!P.a && !P.a.paused && !P.a.ended && P.a.readyState > 2 : false },
   local() { if (this.loc === null || this.uid !== myId()) { this.uid = myId(); this.loc = ld(uk("et-listen"), 0); this.pend = 0; this.synced = false; this.bad = 0 } return this.loc },
   cloud() { const v = ME.profile?.listen_ms; return v == null ? null : Number(v) || 0 },
   show() { const c = this.cloud(); return c === null ? this.local() : c + this.pend },

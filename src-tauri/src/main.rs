@@ -54,34 +54,6 @@ async fn http(
     Ok(Resp { status, body })
 }
 
-// Скачивает аудио для DJ-пульта (только Audius и Jamendo), если страница не смогла получить его сама
-#[tauri::command]
-async fn audio(url: String) -> Result<tauri::ipc::Response, String> {
-    let u = reqwest::Url::parse(&url).map_err(|e| e.to_string())?;
-    let host = u.host_str().unwrap_or("").to_string();
-    if u.scheme() != "https" || !(host.ends_with(".audius.co") || host.ends_with(".jamendo.com")) {
-        return Err("Аудио берётся только из Audius и Jamendo".into());
-    }
-    const MAX: usize = 60 * 1024 * 1024;
-    let c = reqwest::Client::builder()
-        .user_agent(UA)
-        .timeout(Duration::from_secs(120))
-        .build()
-        .map_err(|e| e.to_string())?;
-    let mut res = c.get(u).send().await.map_err(|e| e.to_string())?;
-    if !res.status().is_success() {
-        return Err(format!("Не скачалось: HTTP {}", res.status().as_u16()));
-    }
-    let mut data = Vec::new();
-    while let Some(chunk) = res.chunk().await.map_err(|e| e.to_string())? {
-        if data.len() + chunk.len() > MAX {
-            return Err("Файл слишком большой".into());
-        }
-        data.extend_from_slice(&chunk);
-    }
-    Ok(tauri::ipc::Response::new(data))
-}
-
 // Скачивает установщик обновления (только с github.com) во временную папку
 #[tauri::command]
 async fn download_file(url: String, name: String) -> Result<String, String> {
@@ -154,7 +126,6 @@ fn main() {
             open_url,
             http,
             download_file,
-            audio,
             run_installer,
             discord_presence
         ])

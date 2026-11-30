@@ -56,7 +56,7 @@ const SPOT = [["37i9dQZF1DXcBWIGoYBM5M", "Today's Top Hits", "Главные х�
 
 /* ---------- Обложки для треков без картинки (Spotify и др.): ищем на Deezer по исполнителю и названию ---------- */
 const covTried = new Set(), covQ = []; let covBusy = 0, covT = 0, covSave = 0;
-function needCover(t) { if (!t || t.cover || !t.k || covTried.has(t.k) || t.src === "audius" || t.src === "mix") return; covTried.add(t.k); covQ.push(t.k); covPump() }
+function needCover(t) { if (!t || t.cover || !t.k || covTried.has(t.k) || t.src === "audius") return; covTried.add(t.k); covQ.push(t.k); covPump() }
 function covPump() { while (covBusy < 3 && covQ.length) { const k = covQ.shift(); covBusy++; covFetch(k).catch(() => { }).finally(async () => { await sleep(350); covBusy--; covPump() }) } }
 async function covFetch(k) {
   const t = Tk.get(k); if (!t || t.cover) return; const q = typeof lyQuery === "function" ? lyQuery(t) : { a: t.artist, n: t.title }, key = aName(q.a);
