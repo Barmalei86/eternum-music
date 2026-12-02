@@ -530,3 +530,12 @@ h3.gt { font-size: 17px; margin: 16px 0 10px }
 .crbox img { position: absolute; left: 0; top: 0; max-width: none; pointer-events: none }
 .crbox.round::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 999px rgb(0 0 0 / .6), inset 0 0 0 2px rgb(255 255 255 / .8); pointer-events: none }
 .crz { width: 100%; margin-top: 12px }
+
+/* Звук: пресеты обработки (js/fx.js) */
+.fxp { right: 20px; top: auto; bottom: 104px; width: min(340px, 92vw) } .fxp:not([hidden]) { transform-origin: bottom right }
+.fxg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+.fxb { text-align: left; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: rgb(255 255 255 / .06); color: var(--mut) } .fxb:hover { color: var(--txt) }
+.fxb b { display: block; font-size: 14px; font-weight: 600; color: var(--txt) } .fxb small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.3 }
+.fxb[data-fx="off"] { grid-column: 1 / -1 } .fxb.on { color: #fff; background: rgb(var(--acc) / .35); border-color: rgb(var(--acc) / .7) } .fxb.on b { color: #fff }
+.fxs { display: flex; align-items: center; gap: 12px; margin: 14px 4px 4px; color: var(--mut); font-size: 13px } .fxs input[type=range] { flex: 1; min-width: 0; cursor: pointer } .fxs b { width: 38px; text-align: right; font-weight: 500; color: var(--txt) }
+.fxn { margin: 10px 4px 2px; font-size: 12px; line-height: 1.4; color: var(--mut) }

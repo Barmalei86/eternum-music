@@ -330,8 +330,8 @@ function chrome() {
      <button class="pbig" data-a="pp" aria-label="Играть/пауза">${ic(Player.playing ? "pause" : "play")}</button><button data-a="next" aria-label="Дальше">${ic("next")}</button>
      <button data-a="rep" class="${Player.rep ? "on" : ""}" ${lk ? "disabled" : ""} aria-label="Повтор">${ic(Player.rep === 2 ? "rep1" : "rep")}</button></div>
      <div class="seekrow"><span id="t0">0:00</span><div class="seek" data-seek><i id="pg"></i></div><span id="t1">${fmtMs(Player.dur)}</span></div></div>
-   <div class="vol"><button class="lbtn jm ${Jam.active() ? "live" : ""}" data-a="jam" aria-label="Слушать вместе" title="Слушать вместе">${ic("users", 16)}<span>Вместе</span></button><button class="lbtn ${NP.open ? "on" : ""}" data-a="lyr" aria-label="Текст песни" title="Текст">${ic("lyr", 16)}<span>Текст</span></button>${ic("vol")}<input type="range" id="vol" min="0" max="100" value="${Player.vol}" aria-label="Громкость"></div>`;
-  ui.tick(true); dockYt();
+   <div class="vol"><button class="lbtn jm ${Jam.active() ? "live" : ""}" data-a="jam" aria-label="Слушать вместе" title="Слушать вместе">${ic("users", 16)}<span>Вместе</span></button><button class="lbtn ${NP.open ? "on" : ""}" data-a="lyr" aria-label="Текст песни" title="Текст">${ic("lyr", 16)}<span>Текст</span></button><button class="lbtn ${Fx.on ? "on" : ""}" data-a="fx" aria-label="Звук" title="Звук: бас, вокал, рок, поп">${ic("eq", 16)}<span>Звук</span></button>${ic("vol")}<input type="range" id="vol" min="0" max="100" value="${Player.vol}" aria-label="Громкость"></div>`;
+  ui.tick(true); dockYt(); Fx.sync();
 }
 function topbar() {
   const p = ME.profile; $("#av").innerHTML = cv(p?.avatar, nick(), "av"); ui.bell();

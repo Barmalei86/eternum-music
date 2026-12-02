@@ -16,18 +16,29 @@ const Player = {
 
   init() {
     if (this.a) return this.a;
-    const a = this.a = new Audio(); a.preload = "auto"; a.volume = volGain(this.vol);
-    const m = () => this.mode === "au";
+    const a = this.a0 = this.a = this.bind(new Audio());
+    this.media();
+    setInterval(() => { if (this.mode === "yt" && this.playing) this.tickCount() }, 250);
+    return a;
+  },
+  /* Подписка на события <audio>. Элементов два (обычный и с обработкой звука из fx.js), события слушаются только у того, что играет сейчас (this.a) */
+  bind(a) {
+    a.preload = "auto"; a.volume = volGain(this.vol);
+    const m = () => this.mode === "au" && this.a === a;
     a.onloadedmetadata = () => { if (m() && this.cands.length && isFinite(a.duration)) { if (!this.fullOk(a.duration * 1000)) this.reject(); else this.okd = true } };
-    a.onplaying = () => { if (!m()) return; this.tries = 0; this.skips = 0; this.set(true) };
+    a.onplaying = () => { if (!m()) return; this.tries = 0; this.skips = 0; this.set(true); Fx.watch(this, a) };
     a.onpause = () => { if (m() && !a.ended) this.set(false) };
     a.ontimeupdate = () => { if (m()) this.tickCount() };
     a.ondurationchange = () => { if (m()) ui.tick(true) };
     a.onended = () => { if (m()) this.finished() };
-    a.onerror = () => { if (m()) this.cands.length ? this.reject() : this.fail() };
-    this.media();
-    setInterval(() => { if (this.mode === "yt" && this.playing) this.tickCount() }, 250);
+    a.onerror = () => { if (m()) { if (Fx.lost(this, a)) return; this.cands.length ? this.reject() : this.fail() } };
     return a;
+  },
+  /* Какой <audio> сыграет адрес: обычный или с обработкой звука. Прежний элемент выключается */
+  pick(url) {
+    const cur = this.a, a = Fx.wants(url) ? (Fx.el(this) || this.a0) : this.a0;
+    if (a !== cur) { this.a = a; Fx.shut(cur) }
+    a.volume = volGain(this.vol); return a;
   },
   tickCount() {
     const n = performance.now(); if (n - this.lastTick > 220) { this.lastTick = n; ui.tick() }
@@ -68,8 +79,8 @@ const Player = {
     this.playing = auto; this.mode = null; this.media();
     if (needsResolve(t)) { this.resolving = true; ui.player(true); this.ev("track"); this.resolve(t, auto, this.tok); return }
     this.resolving = false; this.mode = "au";
-    a.src = t.uri; a.volume = volGain(this.vol); if (pos) a.addEventListener("loadedmetadata", () => { a.currentTime = pos / 1000 }, { once: true });
-    if (auto) a.play().catch(e => { if (e.name !== "AbortError") this.fail() }); else a.pause();
+    const e = this.pick(t.uri); e.src = t.uri; if (pos) e.addEventListener("loadedmetadata", () => { e.currentTime = pos / 1000 }, { once: true });
+    if (auto) e.play().catch(er => { if (er.name !== "AbortError") this.fail() }); else e.pause();
     ui.player(true); this.ev("track"); this.prefetch();
   },
   stopEngines() { try { this.a?.pause() } catch { } try { this.yt?.stopVideo?.() } catch { } },   // stopVideo, а не pauseVideo: видео, которое ещё грузится, не должно стартовать само
@@ -119,8 +130,8 @@ const Player = {
     if (this.locked()) { this.playing = false; return ui.player() } this.next(true, true);
   },
   playAu(c, auto = true) {
-    const a = this.init(); this.mode = "au"; this.clipMode = false; this.okd = false; try { this.yt?.stopVideo?.() } catch { }
-    a.src = c.au; a.volume = volGain(this.vol); if (this.startPos) { const p = this.startPos; a.addEventListener("loadedmetadata", () => { a.currentTime = p / 1000 }, { once: true }) }
+    this.init(); this.mode = "au"; this.clipMode = false; this.okd = false; try { this.yt?.stopVideo?.() } catch { }
+    const a = this.pick(c.au); a.src = c.au; if (this.startPos) { const p = this.startPos; a.addEventListener("loadedmetadata", () => { a.currentTime = p / 1000 }, { once: true }) }
     if (auto) a.play().catch(() => { }); ui.player(true);
   },
   async playYt(c, auto = true, my = this.tok) {
