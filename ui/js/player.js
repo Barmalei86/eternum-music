@@ -5,6 +5,8 @@
 const loadScript = src => new Promise((ok, no) => { const e = document.createElement("script"); e.src = src; e.onload = ok; e.onerror = () => no(new Error("Не загрузился " + src)); document.head.append(e) });
 /* Громкость: ползунок 0..100 превращается в усиление по кубу (на слух это плавнее). Нормальная громкость теперь около середины шкалы, а не у самого минимума */
 const volGain = v => Math.pow(Math.max(0, Math.min(100, v)) / 100, 3);
+/* YouTube принимает только целые 0..100: на кубической кривой всё ниже 18% округлялось до 0 и звук пропадал. Пока ползунок выше нуля, отдаём минимум 1 */
+const ytVol = v => v > 0 ? Math.max(1, Math.round(volGain(v) * 100)) : 0;
 const volInit = () => { let v = ld("et-vol", null); if (!ld("et-volc", false)) { v = v == null ? 70 : Math.round(100 * Math.cbrt(v / 100)); sv("et-vol", v); sv("et-volc", true) } return v == null ? 70 : v };   // старое значение пересчитываем, чтобы звучало так же
 const Player = {
   a: null, yt: null, ytP: null, mode: null, cur: null, q: [], base: [], qi: 0, shuf: ld("et-shuf", false), rep: ld("et-rep", 0), playing: false, vol: volInit(),
@@ -138,7 +140,7 @@ const Player = {
     try { await this.ytInit() } catch { throw Object.assign(new Error("Не загрузился плеер YouTube. Проверь интернет"), { net: true }) }
     if (my !== this.tok) return;   // пока грузился плеер, трек уже сменили (например, зашли в сессию): старый не запускаем
     try { this.a?.pause() } catch { }
-    this.mode = "yt"; this.clipMode = c.clip; this.okd = false; this.yt.setVolume(Math.round(volGain(this.vol) * 100));
+    this.mode = "yt"; this.clipMode = c.clip; this.okd = false; this.yt.setVolume(ytVol(this.vol));
     auto ? this.yt.loadVideoById(c.id, this.startPos / 1000) : this.yt.cueVideoById(c.id, this.startPos / 1000); ui.player();
   },
   ytInit() {
@@ -201,7 +203,7 @@ const Player = {
     ui.tick(true); this.ev("seek");
   },
   seekFrac(f) { this.seek(f * this.dur) },
-  setVol(v) { this.vol = v; sv("et-vol", v); if (this.a) this.a.volume = volGain(v); try { this.yt?.setVolume?.(Math.round(volGain(v) * 100)) } catch { }
+  setVol(v) { this.vol = v; sv("et-vol", v); if (this.a) this.a.volume = volGain(v); try { this.yt?.setVolume?.(ytVol(v)) } catch { }
     for (const id of ["vol", "npvol"]) { const e = document.getElementById(id); if (e && +e.value !== v) { e.value = v; if (typeof rngFill === "function") rngFill(e) } } },
   toggleShuf() { if (this.locked()) return; this.shuf = !this.shuf; sv("et-shuf", this.shuf); if (this.cur) { this.q = this.shuf ? this.shuffled(this.cur) : this.base.slice(); this.qi = Math.max(0, this.q.indexOf(this.cur)) } ui.player(); this.ev("queue") },
   cycleRep() { if (this.locked()) return; this.rep = (this.rep + 1) % 3; sv("et-rep", this.rep); ui.player() },
